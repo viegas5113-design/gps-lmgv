@@ -2578,7 +2578,7 @@ html, body {
 .meteo-carta-seta {
   position: absolute;
   left: 10px;
-  bottom: 84px;
+  bottom: calc(var(--safe-bottom) + 114px);
   z-index: 950;
   display: flex;
   align-items: center;
@@ -2626,7 +2626,7 @@ html, body {
     max-height: calc(100vh - var(--safe-top) - var(--safe-bottom) - 156px);
   }
   .meteo-carta-seta {
-    bottom: 78px;
+    bottom: calc(var(--safe-bottom) + 110px);
     left: 8px;
   }
   .meteo-3h-grid {
@@ -3203,4 +3203,113 @@ html, body {
   font-size: 12.5px;
   font-weight: 700;
   cursor: pointer;
+}
+
+/* ==========================================
+   INDICADOR DE ESCALA CARTOGRÁFICA (MAXSEA / OPENCPN)
+   ========================================== */
+.escala-cartografica-box {
+  position: fixed;
+  left: 10px;
+  bottom: calc(var(--safe-bottom) + 74px);
+  z-index: 960;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  pointer-events: auto;
+}
+
+.escala-cartografica-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: rgba(9, 16, 29, 0.86);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #f8fafc;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  cursor: pointer;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.45);
+  transition: border-color 0.15s, background 0.15s, transform 0.1s;
+}
+
+.escala-cartografica-badge:hover {
+  border-color: #38bdf8;
+  background: rgba(15, 23, 42, 0.94);
+}
+
+.escala-cartografica-badge:active {
+  transform: scale(0.97);
+}
+
+.escala-icone {
+  font-size: 12px;
+  line-height: 1;
+}
+
+.escala-cartografica-menu {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  min-width: 136px;
+  padding: 6px;
+  border-radius: 10px;
+  background: rgba(9, 16, 29, 0.95);
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 970;
+}
+
+.escala-menu-titulo {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #38bdf8;
+  padding: 2px 6px 4px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.escala-opcao-btn {
+  width: 100%;
+  text-align: left;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #e2e8f0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+
+.escala-opcao-btn:hover,
+.escala-opcao-btn.ativo {
+  background: rgba(2, 132, 199, 0.28);
+  border-color: rgba(56, 189, 248, 0.6);
+  color: #ffffff;
+}
+
+@media (max-width: 480px) {
+  .escala-cartografica-box {
+    left: 8px;
+    bottom: calc(var(--safe-bottom) + 70px);
+  }
+  .escala-cartografica-badge {
+    padding: 4px 8px;
+    font-size: 11px;
+  }
 }

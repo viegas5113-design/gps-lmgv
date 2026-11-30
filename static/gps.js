@@ -58,11 +58,96 @@
     carregarPesqueirosDisponiveis();
   });
 
+  // Densidade de píxeis padrão Web a 96 DPI (~3780 px/metro)
+  const PX_POR_METRO_96DPI = 3779.527559;
+
+  function calcularEscalaCartograficaAtual() {
+    if (!estado.mapa) return null;
+    const centro = estado.mapa.getCenter();
+    const zoom = estado.mapa.getZoom();
+    const lat = centro ? centro.lat : COORD_PADRAO[0];
+    const cosLat = Math.max(0.01, Math.cos((lat * Math.PI) / 180));
+    const metrosPorPixel = (156543.03392 * cosLat) / Math.pow(2, zoom);
+    const bruto = metrosPorPixel * PX_POR_METRO_96DPI;
+    if (!Number.isFinite(bruto) || bruto <= 0) return null;
+
+    if (bruto >= 10000) return Math.round(bruto / 100) * 100;
+    if (bruto >= 1000) return Math.round(bruto / 50) * 50;
+    if (bruto >= 100) return Math.round(bruto / 10) * 10;
+    return Math.max(1, Math.round(bruto));
+  }
+
+  function formatarEscalaCartografica(denominador) {
+    if (!Number.isFinite(denominador) || denominador <= 0) return '1:-- ---';
+    return '1:' + String(denominador).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  }
+
+  function atualizarEscalaCartografica() {
+    const elValor = document.getElementById('escalaCartograficaValor');
+    if (!elValor) return;
+    const escala = calcularEscalaCartograficaAtual();
+    elValor.textContent = formatarEscalaCartografica(escala);
+
+    const botoes = document.querySelectorAll('#escalaCartograficaMenu .escala-opcao-btn');
+    if (botoes.length > 0 && escala) {
+      botoes.forEach((btn) => {
+        const alvo = Number(btn.dataset.escala);
+        const diffRelativa = Math.abs(escala - alvo) / alvo;
+        btn.classList.toggle('ativo', diffRelativa < 0.08);
+      });
+    }
+  }
+
+  function aplicarEscalaCartografica(escalaAlvo) {
+    if (!estado.mapa || !Number.isFinite(escalaAlvo) || escalaAlvo <= 0) return;
+    const centro = estado.mapa.getCenter();
+    const lat = centro ? centro.lat : COORD_PADRAO[0];
+    const cosLat = Math.max(0.01, Math.cos((lat * Math.PI) / 180));
+    const zoomCalculado = Math.log2((156543.03392 * cosLat * PX_POR_METRO_96DPI) / escalaAlvo);
+    const minZ = typeof estado.mapa.getMinZoom === 'function' ? estado.mapa.getMinZoom() : 2;
+    const maxZ = typeof estado.mapa.getMaxZoom === 'function' ? estado.mapa.getMaxZoom() : 19;
+    const zoomFinal = Math.min(maxZ, Math.max(minZ, zoomCalculado));
+    estado.mapa.setZoom(zoomFinal);
+    atualizarEscalaCartografica();
+  }
+
+  function inicializarEscalaCartografica() {
+    const box = document.getElementById('escalaCartograficaBox');
+    const btn = document.getElementById('btnEscalaCartografica');
+    const menu = document.getElementById('escalaCartograficaMenu');
+    if (!box || !btn || !menu) return;
+
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const aberto = menu.style.display === 'flex';
+      menu.style.display = aberto ? 'none' : 'flex';
+    });
+
+    menu.querySelectorAll('.escala-opcao-btn').forEach((opBtn) => {
+      opBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const escalaAlvo = Number(opBtn.dataset.escala);
+        aplicarEscalaCartografica(escalaAlvo);
+        menu.style.display = 'none';
+      });
+    });
+
+    document.addEventListener('click', (e) => {
+      if (menu.style.display !== 'none' && !box.contains(e.target)) {
+        menu.style.display = 'none';
+      }
+    });
+
+    atualizarEscalaCartografica();
+  }
+
   function inicializarMapa() {
     estado.mapa = L.map('mapa', {
       zoomControl: false,
       attributionControl: false,
-      maxZoom: 19
+      maxZoom: 19,
+      zoomSnap: 0.05,
+      zoomDelta: 0.5
     }).setView(COORD_PADRAO, 7);
     window.mapaGpsNautico = estado.mapa;
 
@@ -374,6 +459,10 @@
         setModoSeguir(false);
       }
     });
+
+    // Indicador de Escala Cartográfica em Tempo Real (estilo MaxSea / OpenCPN)
+    inicializarEscalaCartografica();
+    estado.mapa.on('move zoom zoomend', atualizarEscalaCartografica);
 
     // Ao tocar no mapa, inspecionar coordenadas e permitir colocar barco
     estado.mapa.on('click', (e) => {

@@ -20,12 +20,29 @@
   <link rel="stylesheet" href="static/vendor/MarkerCluster.Default.css">
   
   <!-- Estilos Customizados do GPS Móvel -->
-  <link rel="stylesheet" href="static/gps.css?v=17">
+  <link rel="stylesheet" href="static/gps.css?v=18">
 </head>
 <body>
   <div id="app-container">
     <!-- MAPA LEAFLET -->
     <div id="mapa"></div>
+
+    <!-- INDICADOR DE ESCALA CARTOGRÁFICA (ESTILO MAXSEA / OPENCPN) -->
+    <div id="escalaCartograficaBox" class="escala-cartografica-box">
+      <button type="button" id="btnEscalaCartografica" class="escala-cartografica-badge" title="Escala cartográfica atual (tocar para escolher escala)">
+        <span class="escala-icone">📏</span>
+        <span id="escalaCartograficaValor">1:-- ---</span>
+      </button>
+      <div id="escalaCartograficaMenu" class="escala-cartografica-menu" style="display:none;">
+        <div class="escala-menu-titulo">Escala da Carta</div>
+        <button type="button" class="escala-opcao-btn" data-escala="5000">1:5 000</button>
+        <button type="button" class="escala-opcao-btn" data-escala="10000">1:10 000</button>
+        <button type="button" class="escala-opcao-btn" data-escala="25000">1:25 000</button>
+        <button type="button" class="escala-opcao-btn" data-escala="50000">1:50 000</button>
+        <button type="button" class="escala-opcao-btn" data-escala="100000">1:100 000</button>
+        <button type="button" class="escala-opcao-btn" data-escala="250000">1:250 000</button>
+      </div>
+    </div>
 
     <!-- BARRA SUPERIOR TÁTICA -->
     <header class="top-bar">
@@ -1039,10 +1056,10 @@
   <script src="static/vendor/leaflet.js"></script>
   <script src="static/vendor/leaflet.markercluster.js"></script>
   <script src="static/vendor/togeojson.umd.js"></script>
-  <script src="static/lmgv_core.js?v=17"></script>
-  <script src="static/gps.js?v=17"></script>
+  <script src="static/lmgv_core.js?v=18"></script>
+  <script src="static/gps.js?v=18"></script>
   <script src="static/gps_nmea_usb.js"></script>
-  <script src="static/pasta_eventos.js?v=17"></script>
+  <script src="static/pasta_eventos.js?v=18"></script>
   <script src="static/aorus.js"></script>
   <script src="static/meteorologia.js"></script>
   <script src="static/diario_pesca.js"></script>
