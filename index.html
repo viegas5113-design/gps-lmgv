@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="static/vendor/MarkerCluster.Default.css">
   
   <!-- Estilos Customizados do GPS Móvel -->
-  <link rel="stylesheet" href="static/gps.css?v=16">
+  <link rel="stylesheet" href="static/gps.css?v=17">
 </head>
 <body>
   <div id="app-container">
@@ -271,16 +271,16 @@
     <div id="modalImportar" class="modal-overlay">
       <div class="modal-card">
         <div class="modal-header">
-          <span class="modal-title">📂 Importar GPX Náutico</span>
+          <span class="modal-title">📂 Importar Marcas (GPX / KML / GeoJSON)</span>
           <button id="btnFecharModalImportar" class="btn-fechar">✕</button>
         </div>
 
         <!-- Dropzone de Ficheiro do Telemóvel -->
-        <input type="file" id="inputFicheiroGpx" accept=".gpx,.xml" style="display:none;">
+        <input type="file" id="inputFicheiroGpx" accept=".gpx,.xml,.kml,.geojson,.json" style="display:none;">
         <div id="gpxDropzone" class="gpx-dropzone">
           <div class="gpx-dropzone-icon">📁</div>
-          <div class="gpx-dropzone-txt">Escolher Ficheiro GPX do Telemóvel</div>
-          <div class="gpx-dropzone-sub">Suporta waypoints, marcas de pesca, rotas e rastos</div>
+          <div class="gpx-dropzone-txt">Escolher Ficheiro GPX, KML ou GeoJSON</div>
+          <div class="gpx-dropzone-sub">Suporta waypoints, marcas de pesca, rotas e rastos (gravados permanentemente)</div>
         </div>
 
         <!-- Pesqueiros Predefinidos no Servidor -->
@@ -378,6 +378,7 @@
       </div>
       <div style="padding:8px 12px;background:#0f172a;border-bottom:1px solid #334155;display:flex;flex-direction:column;gap:6px;flex-shrink:0;">
         <div id="pastaEventosFicheiroAtivo" style="font-size:11.5px;color:#93c5fd;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📄 Ficheiro: pesqueiros.gpx</div>
+        <button type="button" id="btnImportarPastaEventos" onclick="window.abrirModalImportar && window.abrirModalImportar()" style="padding:7px 8px;border:1px solid #38bdf8;border-radius:8px;background:#0369a1;color:#f0f9ff;font-size:12px;font-weight:700;cursor:pointer;">📂 Importar GPX / KML / GeoJSON</button>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
           <button type="button" id="btnGuardarGpxAtualizado" onclick="guardarGpxAtualizado()" style="padding:7px 8px;border:1px solid #34d399;border-radius:8px;background:#065f46;color:#ecfdf5;font-size:12px;font-weight:700;cursor:pointer;">💾 Guardar GPX</button>
           <button type="button" onclick="exportarELimparGpxEventos()" style="padding:7px 8px;border:1px solid #f59e0b;border-radius:8px;background:#78350f;color:#fef3c7;font-size:12px;font-weight:700;cursor:pointer;">📤 Exportar e Limpar</button>
@@ -1038,10 +1039,10 @@
   <script src="static/vendor/leaflet.js"></script>
   <script src="static/vendor/leaflet.markercluster.js"></script>
   <script src="static/vendor/togeojson.umd.js"></script>
-  <script src="static/lmgv_core.js?v=16"></script>
-  <script src="static/gps.js?v=16"></script>
+  <script src="static/lmgv_core.js?v=17"></script>
+  <script src="static/gps.js?v=17"></script>
   <script src="static/gps_nmea_usb.js"></script>
-  <script src="static/pasta_eventos.js?v=16"></script>
+  <script src="static/pasta_eventos.js?v=17"></script>
   <script src="static/aorus.js"></script>
   <script src="static/meteorologia.js"></script>
   <script src="static/diario_pesca.js"></script>

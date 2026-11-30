@@ -41,25 +41,40 @@
     }
   }
 
-  function recolherPayload() {
+  async function recolherPayload() {
     let ficheiroAtivo = 'pesqueiros.gpx';
-    try {
-      ficheiroAtivo = localStorage.getItem(CHAVE_FICHEIRO) || 'pesqueiros.gpx';
-    } catch (_) {}
+    let pastaEventos = [];
+
+    if (window.LmgvCore && typeof window.LmgvCore.carregarMarcasPersistentes === 'function') {
+      try {
+        const res = await window.LmgvCore.carregarMarcasPersistentes();
+        if (res) {
+          if (res.ficheiroAtivo) ficheiroAtivo = res.ficheiroAtivo;
+          if (Array.isArray(res.marcas)) pastaEventos = res.marcas;
+        }
+      } catch (_) {}
+    }
+
+    if (pastaEventos.length === 0) {
+      try {
+        ficheiroAtivo = localStorage.getItem(CHAVE_FICHEIRO) || ficheiroAtivo;
+      } catch (_) {}
+      pastaEventos = lerListaStorage(CHAVE_EVENTOS);
+    }
 
     return {
       versao: 1,
       origem: 'gps-nautico',
       guardado_em: new Date().toISOString(),
       ficheiro_ativo: ficheiroAtivo,
-      pasta_eventos: lerListaStorage(CHAVE_EVENTOS),
+      pasta_eventos: pastaEventos,
       diario_pesca: lerListaStorage(CHAVE_DIARIO),
     };
   }
 
   async function enviarBackupPc({ silencioso = false } = {}) {
     if (envioEmCurso) return false;
-    const payload = recolherPayload();
+    const payload = await recolherPayload();
 
     if (silencioso && payload.pasta_eventos.length === 0 && payload.diario_pesca.length === 0) {
       return false;
@@ -151,14 +166,21 @@
         return false;
       }
 
-      localStorage.setItem(CHAVE_EVENTOS, JSON.stringify(eventos));
-      if (dados.ficheiro_ativo) {
-        localStorage.setItem(CHAVE_FICHEIRO, String(dados.ficheiro_ativo));
+      if (window.LmgvCore && typeof window.LmgvCore.guardarMarcasPersistentes === 'function') {
+        await window.LmgvCore.guardarMarcasPersistentes(eventos, dados.ficheiro_ativo || 'pesqueiros.gpx');
+      } else {
+        localStorage.setItem(CHAVE_EVENTOS, JSON.stringify(eventos));
+        if (dados.ficheiro_ativo) {
+          localStorage.setItem(CHAVE_FICHEIRO, String(dados.ficheiro_ativo));
+        }
       }
       localStorage.setItem(CHAVE_DIARIO, JSON.stringify(diario));
 
       if (typeof window.recarregarPastaEventosLocal === 'function') {
-        window.recarregarPastaEventosLocal();
+        await window.recarregarPastaEventosLocal();
+      }
+      if (typeof window.sincronizarMarcasPersistentesNoGps === 'function') {
+        window.sincronizarMarcasPersistentesNoGps(eventos, true);
       }
       if (window.DiarioPesca && typeof window.DiarioPesca.recarregarLocal === 'function') {
         window.DiarioPesca.recarregarLocal();

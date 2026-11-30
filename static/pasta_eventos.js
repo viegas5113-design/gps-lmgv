@@ -112,12 +112,23 @@
     return res;
   }
 
+  function ehMarcaValida(p) {
+    if (!p || typeof p !== 'object') return false;
+    const lat = Number(p.lat);
+    const lon = Number(p.lon);
+    return Number.isFinite(lat) && Number.isFinite(lon);
+  }
+
   function guardarLocal() {
     try {
-      const apenasManuais = deduplicarEventos(eventos.filter(ehPontoManual));
-      eventos = apenasManuais;
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(apenasManuais));
-      localStorage.setItem(FILE_KEY, ficheiroAtivo || DEFAULT_GPX_NAME);
+      const limpos = deduplicarEventos(eventos.filter(ehMarcaValida));
+      eventos = limpos;
+      if (window.LmgvCore && typeof window.LmgvCore.guardarMarcasPersistentes === 'function') {
+        window.LmgvCore.guardarMarcasPersistentes(limpos, ficheiroAtivo || DEFAULT_GPX_NAME);
+      } else {
+        localStorage.setItem(FILE_KEY, ficheiroAtivo || DEFAULT_GPX_NAME);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(limpos));
+      }
     } catch (_) {}
     if (window.BackupNautico && typeof window.BackupNautico.agendarSilencioso === 'function') {
       window.BackupNautico.agendarSilencioso();
@@ -132,16 +143,36 @@
       if (!bruto) return [];
       const dados = JSON.parse(bruto);
       if (!Array.isArray(dados)) return [];
-      const limpos = deduplicarEventos(dados.filter(ehPontoManual));
-      if (limpos.length !== dados.length) {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(limpos));
-        } catch (_) {}
-      }
+      const limpos = deduplicarEventos(dados.filter(ehMarcaValida));
       return limpos;
     } catch (_) {
       return [];
     }
+  }
+
+  async function carregarPersistenteAsync() {
+    if (!window.LmgvCore || typeof window.LmgvCore.carregarMarcasPersistentes !== 'function') {
+      return;
+    }
+    try {
+      const res = await window.LmgvCore.carregarMarcasPersistentes();
+      if (res && res.ficheiroAtivo) {
+        ficheiroAtivo = res.ficheiroAtivo;
+      }
+      if (res && Array.isArray(res.marcas)) {
+        const limposIdb = deduplicarEventos(res.marcas.filter(ehMarcaValida));
+        // Se já existirem marcas em memória (ex: adicionadas antes do IDB terminar), fundir sem duplicar
+        if (eventos.length > 0 && limposIdb.length > 0) {
+          eventos = deduplicarEventos([...eventos, ...limposIdb]);
+        } else if (limposIdb.length > 0 || eventos.length === 0) {
+          eventos = limposIdb;
+        }
+      }
+      renderizarTudo();
+      if (typeof window.sincronizarMarcasPersistentesNoGps === 'function' && eventos.length > 0) {
+        window.sincronizarMarcasPersistentesNoGps(eventos, false);
+      }
+    } catch (_) {}
   }
 
   function atualizarRotuloFicheiro() {
@@ -702,10 +733,20 @@
     notificarPonto(`🗑️ Ponto apagado: ${ev ? ev.nome : 'Marca'}`);
   };
 
-  window.recarregarPastaEventosLocal = function recarregarPastaEventosLocal() {
+  window.recarregarPastaEventosLocal = async function recarregarPastaEventosLocal() {
     eventos = carregarLocal();
     window.fecharOpcoesPonto();
     renderizarTudo();
+    if (window.LmgvCore && typeof window.LmgvCore.carregarMarcasPersistentes === 'function') {
+      try {
+        const res = await window.LmgvCore.carregarMarcasPersistentes();
+        if (res && res.ficheiroAtivo) ficheiroAtivo = res.ficheiroAtivo;
+        if (res && Array.isArray(res.marcas)) {
+          eventos = deduplicarEventos(res.marcas.filter(ehMarcaValida));
+        }
+        renderizarTudo();
+      } catch (_) {}
+    }
   };
 
   function adicionarEvento(lat, lon) {
@@ -945,19 +986,21 @@
   }
 
   window.integrarGpxNaPastaEventos = function integrarGpxNaPastaEventos(waypoints, nomeFicheiro) {
+    let alterouFicheiro = false;
     if (nomeFicheiro && String(nomeFicheiro).trim()) {
       const limpo = String(nomeFicheiro).trim();
-      ficheiroAtivo = limpo.toLowerCase().endsWith('.gpx') ? limpo : `${limpo}.gpx`;
+      ficheiroAtivo = limpo;
       fileHandle = null;
+      alterouFicheiro = true;
     }
 
-    let alterouManuais = false;
+    const novosEventos = [];
     if (Array.isArray(waypoints) && waypoints.length > 0) {
       const chavesExistentes = new Set(eventos.map(chaveUnicaCoord).filter(Boolean));
 
-      for (let i = waypoints.length - 1; i >= 0; i--) {
+      for (let i = 0; i < waypoints.length; i++) {
         const w = waypoints[i];
-        if (!ehPontoManual(w)) continue;
+        if (!w) continue;
         const lat = Number(w.lat);
         const lon = Number(w.lon);
         if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
@@ -965,31 +1008,36 @@
         if (!chave || chavesExistentes.has(chave)) continue;
         chavesExistentes.add(chave);
 
+        const ehManual = ehPontoManual(w);
         const nome = String(w.nome || 'Ponto GPX').trim();
-        eventos.unshift({
+        const tipo = TIPOS_MARCA[w.tipo] ? w.tipo : normalizarTipoCategoria(w.tipo, w.sym, w.desc);
+        const info = TIPOS_MARCA[tipo] || TIPOS_MARCA.geral;
+        novosEventos.push({
           id: w.id || `gpx-${Date.now()}-${i}`,
           nome,
-          tipo: normalizarTipoCategoria(w.tipo, w.sym, w.desc),
+          tipo,
+          simbolo: w.simbolo || (w.sym && w.sym !== 'Waypoint' && Array.from(String(w.sym)).length <= 3 ? w.sym : info.icone),
+          cor: w.cor || info.cor,
           lat: Number(lat.toFixed(6)),
           lon: Number(lon.toFixed(6)),
           ele: w.ele ?? null,
           sym: w.sym || '',
+          profundidade: w.profundidade || '',
+          tipoFundo: w.tipoFundo || '',
           nota: w.desc ? String(w.desc).trim() : (w.nota ? String(w.nota).trim() : ''),
-          manual: true,
+          manual: ehManual,
           criadoEmTs: Number(w.criadoEmTs) || Date.now(),
           criado_em: w.criado_em || new Date().toISOString().slice(0, 19).replace('T', ' '),
-          origem: 'Manual',
+          origem: w.origem || (ehManual ? 'Manual' : (ficheiroAtivo || DEFAULT_GPX_NAME)),
         });
-        alterouManuais = true;
       }
     }
 
-    if (alterouManuais) {
+    if (novosEventos.length > 0) {
+      eventos = novosEventos.concat(eventos);
       guardarLocal();
-    } else {
-      try {
-        localStorage.setItem(FILE_KEY, ficheiroAtivo || DEFAULT_GPX_NAME);
-      } catch (_) {}
+    } else if (alterouFicheiro) {
+      guardarLocal();
     }
     renderizarTudo();
   };
@@ -1427,6 +1475,7 @@
     window.selecionarTipoMarcaEvento('geral');
     atualizarRotuloFicheiro();
     ligarAoMapaQuandoPronto();
+    carregarPersistenteAsync();
   }
 
   if (document.readyState === 'loading') {
