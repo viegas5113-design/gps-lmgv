@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#09101d"/>
+      <stop offset="55%" stop-color="#0c4a6e"/>
+      <stop offset="100%" stop-color="#0284c7"/>
+    </linearGradient>
+  </defs>
+  <rect width="192" height="192" rx="40" fill="url(#bg)"/>
+  <circle cx="96" cy="96" r="78" fill="none" stroke="#38bdf8" stroke-width="5" opacity="0.85"/>
+  <!-- Mastro e velas / barco -->
+  <path d="M96 34v76" stroke="#f8fafc" stroke-width="7" stroke-linecap="round"/>
+  <path d="M96 38l46 60H96z" fill="#e0f2fe" stroke="#f8fafc" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M90 50L56 98h34z" fill="#38bdf8" fill-opacity="0.75" stroke="#e0f2fe" stroke-width="3.5" stroke-linejoin="round"/>
+  <!-- Casco -->
+  <path d="M36 116h120l-16 26H52z" fill="#f8fafc" stroke="#38bdf8" stroke-width="4" stroke-linejoin="round"/>
+  <!-- Ondas -->
+  <path d="M30 156c12 0 18-8 30-8s18 8 30 8 18-8 30-8 18 8 30 8 18-8 30-8" fill="none" stroke="#7dd3fc" stroke-width="5" stroke-linecap="round"/>
+</svg>

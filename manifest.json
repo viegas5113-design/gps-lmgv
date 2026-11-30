@@ -1,0 +1,17 @@
+{
+  "name": "GPS LMGV",
+  "short_name": "GPS LMGV",
+  "description": "GPS LMGV — Navegação Náutica Nacional, Batimetria e Marcas de Pesca Offline",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#09101d",
+  "theme_color": "#0284c7",
+  "icons": [
+    {
+      "src": "static/barco.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

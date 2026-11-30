@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#09101d">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>GPS LMGV</title>
+
+  <!-- PWA Manifest & Ícones -->
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="static/barco.svg">
+  <link rel="icon" type="image/svg+xml" href="static/barco.svg">
+
+  <!-- Estilos Leaflet e MarkerCluster Locais -->
+  <link rel="stylesheet" href="static/vendor/leaflet.css">
+  <link rel="stylesheet" href="static/vendor/MarkerCluster.css">
+  <link rel="stylesheet" href="static/vendor/MarkerCluster.Default.css">
+  
+  <!-- Estilos Customizados do GPS Móvel -->
+  <link rel="stylesheet" href="static/gps.css?v=14">
+</head>
+<body>
+  <div id="app-container">
+    <!-- MAPA LEAFLET -->
+    <div id="mapa"></div>
+
+    <!-- BARRA SUPERIOR TÁTICA -->
+    <header class="top-bar">
+      <div class="top-brand">
+        <img class="top-avatar top-distico-barco" src="static/barco.svg" alt="BARCO" title="BARCO">
+        <div class="top-title">
+          <span>GPS LMGV</span>
+          <span class="top-sub">Cartografia Nacional</span>
+        </div>
+      </div>
+
+      <!-- Badge de Estado do GPS do Telemóvel -->
+      <div id="gpsBadge" class="gps-badge a-procurar">
+        <div class="gps-dot"></div>
+        <span id="gpsBadgeTxt">A iniciar GPS...</span>
+      </div>
+
+      <!-- Indicador de Modo GPS LMGV -->
+      <div class="modo-switch" aria-label="Modo de Navegação">
+        <span id="btnModoNautico" class="modo-btn ativo" style="cursor:default;" title="GPS LMGV">⚓ LMGV</span>
+      </div>
+
+      <!-- Ações Rápidas de Topo -->
+      <div class="top-actions">
+        <button id="btnLmgvCamadas" type="button" onclick="window.LmgvCore && window.LmgvCore.alternarPainelCamadas()" title="Camadas, Batimetria, Regiões de Portugal e Guardar Zona Offline" style="background:#0c4a6e;color:#e0f2fe;border:1px solid #38bdf8;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">
+          🗺️ Camadas &amp; Offline
+        </button>
+        <button id="lmgvTrialBadge" type="button" onclick="window.LmgvCore && window.LmgvCore.abrirModalLicenca()" title="Estado do período experimental de 30 dias e ativação" style="background:rgba(15,23,42,0.85);color:#7dd3fc;border:1px solid #38bdf8;border-radius:8px;padding:6px 9px;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;">
+          <span id="lmgvTrialBadgeTxt">🎁 30d grátis</span>
+        </button>
+        <button id="btnDarOpiniaoTop" type="button" onclick="window.LmgvCore && window.LmgvCore.abrirModalOpiniao()" title="Enviar sugestões por e-mail ou WhatsApp" style="background:#065f46;color:#ecfdf5;border:1px solid #34d399;border-radius:8px;padding:6px 9px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">
+          💬 Dar Opinião
+        </button>
+        <div id="gpsNmeaUsbControlo" style="display:inline-flex;align-items:center;gap:4px;background:rgba(15,23,42,0.75);border:1px solid #334155;border-radius:8px;padding:2px 5px;white-space:nowrap;">
+          <button id="btnGpsNmeaUsb" type="button" title="Ligar Antena GPS USB via Web Serial API" style="background:#0369a1;color:#fff;border:1px solid #38bdf8;border-radius:6px;padding:4px 8px;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;">
+            📡 Ligar Antena GPS (USB)
+          </button>
+          <select id="selectBaudNmeaUsb" title="Velocidade da porta série (baud rate)" aria-label="Velocidade da porta série" style="background:#0f172a;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:4px 5px;font-size:11px;font-weight:600;cursor:pointer;">
+            <option value="4800" selected>4800 bps</option>
+            <option value="9600">9600 bps</option>
+          </select>
+          <span id="statusGpsNmeaUsb" style="font-size:11px;font-weight:700;padding:3px 7px;border-radius:6px;border:1px solid #64748b;background:rgba(148,163,184,0.15);color:#cbd5e1;white-space:nowrap;">
+            Desligado
+          </span>
+        </div>
+        <button id="btnPastaEventos" type="button" onclick="alternarPastaEventos()" title="Pasta de Eventos" style="background:#b45309;color:#fff;border:1px solid #fbbf24;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">
+          📂 Pasta de Eventos
+        </button>
+        <button id="btnMeteoPesca" type="button" onclick="window.MeteorologiaMaritima && window.MeteorologiaMaritima.alternarPainel()" title="Semáforo de Segurança, Previsão 3h e Marés de Lagos (Offline-First)" class="btn-top-pill btn-top-meteo">
+          🌤️ Meteo
+        </button>
+        <button id="btnDiarioPesca" type="button" onclick="window.DiarioPesca && window.DiarioPesca.alternarPainel()" title="Diário de Pesca com preenchimento automático de meteo e maré" class="btn-top-pill btn-top-diario">
+          📓 Diário
+        </button>
+        <button id="btnGuiaMontagens" type="button" onclick="window.GuiaMontagens && window.GuiaMontagens.alternarPainel()" title="Guia de Montagens de Pesca de Barco (100% Offline)" class="btn-top-pill btn-top-diario">
+          🎣 Montagens
+        </button>
+        <button id="btnAgentePesca" type="button" onclick="window.AgentePescaUI && window.AgentePescaUI.alternarPainel()" title="Agente IA de Pesca" class="btn-top-pill btn-top-ia">
+          🤖 IA Pesca
+        </button>
+        <button id="btnVista3d" type="button" onclick="alternarVista3d()" class="btn-icon" title="Vista 3D Aorus">
+          3D
+        </button>
+        <button id="wakeLockBadge" class="btn-icon" title="Ecrã Ativo" style="display:none;color:#fbbf24;">
+          💡
+        </button>
+        <button id="btnModoNoturno" class="btn-icon" title="Modo Noturno Tático">
+          🌙
+        </button>
+        <button id="btnFullscreen" class="btn-icon" title="Ecrã Completo">
+          ⛶
+        </button>
+        <button id="btnAbrirDefinicoes" class="btn-icon" title="Definições">
+          ⚙️
+        </button>
+      </div>
+    </header>
+
+    <!-- TELEMETRIA HUD FLUTUANTE -->
+    <div class="hud-container">
+      <!-- Cartão Principal de Instrumentos (3 Blocos Equilibrados) -->
+      <div class="hud-card">
+        <div class="hud-grid">
+          <!-- Bloco 1: Velocidade (KTS) e Rumo (° M) -->
+          <div class="hud-bloco hud-bloco-nav">
+            <div id="hudCardVelocidade" class="hud-item" style="cursor:pointer;" title="Toca para alternar Nós / km/h">
+              <span class="hud-label">SOG (VELOCIDADE)</span>
+              <div class="hud-valor-destaque">
+                <span id="hudVelocidade">0.0</span>
+                <span id="hudVelUnidade" class="hud-unidade">KTS</span>
+              </div>
+            </div>
+            <div class="hud-item">
+              <span class="hud-label">COG (RUMO ° M)</span>
+              <div class="hud-valor-destaque" style="color:#ffdd00;">
+                <span id="hudRumo">---°</span>
+                <span id="hudRumoCardeal" class="hud-unidade">N</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bloco 2 (Destaque Central): Latitude e Longitude completas (DDM) -->
+          <div class="hud-bloco hud-bloco-coords">
+            <span class="hud-label">POSIÇÃO GPS (GRAUS E MINUTOS DECIMAIS)</span>
+            <div id="hudCoordenadas" class="hud-coords" title="Toca para alternar formato">
+              <div>--° --.---' N</div>
+              <div>---° --.---' W</div>
+            </div>
+          </div>
+
+          <!-- Bloco 3: Precisão, Altitude e Sonda -->
+          <div class="hud-bloco hud-bloco-sonda">
+            <div class="hud-extra-item">
+              <span class="hud-label">PRECISÃO</span>
+              <b id="hudPrecisao">±--m</b>
+            </div>
+            <div class="hud-extra-item">
+              <span class="hud-label">ALTITUDE</span>
+              <b id="hudAltitude">--m</b>
+            </div>
+            <div class="hud-extra-item">
+              <span class="hud-label">SONDA</span>
+              <b id="hudBatimetria" style="color:#fbbf24;">-- braças</b>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Banner de Navegação Ativa (Go-To Waypoint) -->
+      <div id="navBanner" class="nav-banner">
+        <div class="nav-header">
+          <span id="navTargetNome" class="nav-target">⚓ Waypoint Selecionado</span>
+          <button class="nav-fechar" onclick="window.cancelarNavegacao()" title="Cancelar Navegação">✕</button>
+        </div>
+        <div class="nav-stats">
+          <div>
+            <div id="navDtw" class="nav-stat-val">-- NM</div>
+            <div class="nav-stat-lbl">DTW (Distância)</div>
+          </div>
+          <div>
+            <div id="navBtw" class="nav-stat-val">---°</div>
+            <div class="nav-stat-lbl">BTW (Rumo)</div>
+          </div>
+          <div>
+            <div id="navEta" class="nav-stat-val">--:--</div>
+            <div class="nav-stat-lbl">ETA (Chegada)</div>
+          </div>
+          <div>
+            <div class="nav-stat-val" style="color:#7dd3fc;">CTS</div>
+            <div class="nav-stat-lbl">Governo</div>
+          </div>
+        </div>
+        <div class="nav-steer-box">
+          <span style="font-size:10px;color:#cbd5e1;">Ajuste de Rumo ao Ponto:</span>
+          <span id="navSteerBadge" class="nav-steer-badge steer-ok">CALCULANDO...</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- BARRA DE AÇÃO INFERIOR DOCK -->
+    <nav class="bottom-dock">
+      <button id="btnSeguirGps" class="dock-btn ativo">
+        <span class="dock-icon">🎯</span>
+        <span>Seguir</span>
+      </button>
+
+      <button id="btnMobEmergencia" type="button" class="dock-btn dock-btn-mob" onclick="window.marcarMobImediato && window.marcarMobImediato()" title="Emergência MOB (1 toque — grava imediatamente nas coordenadas atuais)">
+        <span class="dock-icon">🆘</span>
+        <span>MOB</span>
+      </button>
+
+      <button id="btnMarcarPonto" class="dock-btn">
+        <span class="dock-icon">📍</span>
+        <span>Marcar MOB</span>
+      </button>
+
+      <button id="btnGravarTrilho" class="dock-btn">
+        <span class="dock-icon">🔴</span>
+        <span>Gravar Rasto</span>
+      </button>
+
+      <button id="btnAbrirImportar" class="dock-btn">
+        <span class="dock-icon">📂</span>
+        <span>Importar GPX</span>
+      </button>
+
+      <button id="btnAbrirWaypoints" class="dock-btn" style="position:relative;">
+        <span class="dock-icon">📋</span>
+        <span>Waypoints</span>
+        <span id="badgeCountWaypoints" class="badge-count">0</span>
+      </button>
+    </nav>
+
+    <!-- GAVETA DESLIZANTE DE WAYPOINTS -->
+    <aside id="drawerWaypoints" class="drawer">
+      <div id="drawerPuxador" class="drawer-puxador"></div>
+      <div class="drawer-header">
+        <span class="drawer-title">
+          <span>⚓ Pesqueiros &amp; Waypoints</span>
+        </span>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button id="btnSincronizarGaveta" type="button" onclick="window.SyncGithubNautico && window.SyncGithubNautico.sincronizarAgora()" title="Sincronizar pontos com GitHub" style="display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border:1px solid #334155;border-radius:999px;background:#0f172a;color:#cbd5e1;font-size:11px;font-weight:600;cursor:pointer;">
+            <span id="syncDotGaveta" style="width:8px;height:8px;border-radius:50%;background:#94a3b8;display:inline-block;"></span>
+            <span id="syncLblGaveta">Sincronizar</span>
+          </button>
+          <button id="btnFecharGaveta" class="btn-fechar">✕</button>
+        </div>
+      </div>
+
+      <div class="drawer-pesquisa-box">
+        <input id="inputPesquisaWaypoints" class="drawer-pesquisa" type="text" placeholder="🔍 Pesquisar marca, cabeço, pedra...">
+      </div>
+
+      <div class="drawer-filtros">
+        <button class="drawer-filtro-btn ativo" data-filtro="todos">Todos</button>
+        <button class="drawer-filtro-btn" data-filtro="proximos">🧭 Mais Próximos</button>
+        <button class="drawer-filtro-btn" data-filtro="alfabetica">🔤 Nome A-Z</button>
+        <button type="button" id="btnAlterarMarcaGaveta" class="drawer-filtro-btn" onclick="window.abrirPainelAlterarMarca && window.abrirPainelAlterarMarca()" style="background:#1e3a8a;border-color:#60a5fa;color:#fff;">✏️ Alterar Marca</button>
+        <button type="button" id="btnSyncWifiGaveta" class="drawer-filtro-btn" onclick="window.abrirPainelSyncWifi && window.abrirPainelSyncWifi()" style="background:#0f766e;border-color:#2dd4bf;color:#fff;">🔄 Sincronizar (Wi-Fi)</button>
+      </div>
+
+      <div id="drawerLista" class="drawer-lista">
+        <!-- Itens inseridos dinamicamente por JS -->
+      </div>
+    </aside>
+
+    <!-- MODAL DE IMPORTAÇÃO GPX -->
+    <div id="modalImportar" class="modal-overlay">
+      <div class="modal-card">
+        <div class="modal-header">
+          <span class="modal-title">📂 Importar GPX Náutico</span>
+          <button id="btnFecharModalImportar" class="btn-fechar">✕</button>
+        </div>
+
+        <!-- Dropzone de Ficheiro do Telemóvel -->
+        <input type="file" id="inputFicheiroGpx" accept=".gpx,.xml" style="display:none;">
+        <div id="gpxDropzone" class="gpx-dropzone">
+          <div class="gpx-dropzone-icon">📁</div>
+          <div class="gpx-dropzone-txt">Escolher Ficheiro GPX do Telemóvel</div>
+          <div class="gpx-dropzone-sub">Suporta waypoints, marcas de pesca, rotas e rastos</div>
+        </div>
+
+        <!-- Pesqueiros Predefinidos no Servidor -->
+        <div>
+          <span style="font-size:12px;font-weight:bold;color:#38bdf8;text-transform:uppercase;letter-spacing:0.5px;">
+            🌊 Pesqueiros Guardados no Posto de Bordo:
+          </span>
+          <div id="pesqueirosBordoLista" class="pesqueiros-bordo-lista">
+            <div style="font-size:12px;color:#94a3b8;padding:8px;">A carregar lista de pesqueiros...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL DE DEFINIÇÕES -->
+    <div id="modalDefinicoes" class="modal-overlay">
+      <div class="modal-card">
+        <div class="modal-header">
+          <span class="modal-title">⚙️ Definições do GPS LMGV</span>
+          <button id="btnFecharDefinicoes" class="btn-fechar">✕</button>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:12px;font-size:13px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.08);">
+            <span>🔒 Ligação Exclusiva HTTPS</span>
+            <span style="color:#10b981;font-weight:bold;">Ativa (Porta 8443)</span>
+          </div>
+          <div style="font-size:11px;color:#94a3b8;">
+            O HTTPS garante acesso sem restrições ao GPS de alta precisão do smartphone em qualquer navegador moderno (Chrome, Safari, Firefox).
+          </div>
+
+          <div style="margin-top:6px;padding:10px;background:rgba(15,23,42,0.7);border:1px solid #334155;border-radius:8px;display:flex;flex-direction:column;gap:6px;">
+            <label for="inputVigilanteAiUrl" style="font-size:12px;font-weight:700;color:#38bdf8;">🤖 Endereço do Servidor IA Local (Opcional):</label>
+            <div style="display:flex;gap:6px;">
+              <input id="inputVigilanteAiUrl" type="url" placeholder="http://IP-DO-SERVIDOR:8765" style="flex:1;padding:7px 9px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:12px;">
+              <button id="btnGuardarVigilanteAiUrl" type="button" style="padding:7px 10px;border:none;border-radius:6px;background:#0284c7;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">Guardar</button>
+            </div>
+            <span style="font-size:11px;color:#94a3b8;">Opcional para rede local. No mar funciona sempre com o Motor Offline.</span>
+          </div>
+
+          <div style="margin-top:4px;padding:12px;background:rgba(14,116,144,0.22);border:2px solid #38bdf8;border-radius:10px;display:flex;flex-direction:column;gap:8px;box-shadow:0 0 14px rgba(56,189,248,0.18);">
+            <span style="font-size:13px;font-weight:800;color:#7dd3fc;">☁️ Sincronização Automática (GitHub) — Token PAT</span>
+            <label for="inputSyncGithubRepo" style="font-size:11.5px;color:#e2e8f0;font-weight:600;">Repositório GitHub (dono/repo):</label>
+            <input id="inputSyncGithubRepo" type="text" placeholder="utilizador/repositorio" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:6px;border:1px solid #38bdf8;background:#0f172a;color:#f8fafc;font-size:12.5px;">
+            <label for="inputSyncGithubToken" style="font-size:11.5px;color:#e2e8f0;font-weight:600;">Cola aqui o teu Token Pessoal do GitHub (<code>ghp_...</code>):</label>
+            <input id="inputSyncGithubToken" type="password" placeholder="ghp_... ou github_pat_..." autocomplete="off" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:6px;border:1px solid #38bdf8;background:#0f172a;color:#f8fafc;font-size:12.5px;">
+            <button id="btnGuardarSyncGithub" type="button" style="width:100%;padding:9px 12px;border:none;border-radius:7px;background:#0284c7;color:#fff;font-size:12.5px;font-weight:800;cursor:pointer;">💾 Guardar e Sincronizar Agora</button>
+            <span id="syncGithubConfigStatus" style="font-size:11.5px;color:#94a3b8;font-weight:600;">⚪ Sem token configurado.</span>
+            <span style="font-size:10.5px;color:#cbd5e1;">Lê e atualiza <code>dados_sync/pontos_novos.json</code> automaticamente quando há internet.</span>
+          </div>
+
+          <div style="margin-top:10px;padding:12px;background:rgba(0,0,0,0.3);border-radius:8px;">
+            <b style="color:#38bdf8;">💡 Dica para Navegação em Alto-Mar:</b>
+            <p style="margin:4px 0 0 0;font-size:11.5px;color:#cbd5e1;line-height:1.4;">
+              O GPS do telemóvel comunica diretamente com os satélites mesmo sem rede de telemóvel ou internet móvel. Mantém o ecrã ativo para monitorizar o rumo e distância aos pesqueiros.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL RÁPIDO DE CONFIGURAÇÃO DO TOKEN GITHUB -->
+    <div id="modalSyncToken" class="modal-overlay" onclick="if(event.target===this) this.classList.remove('aberta')">
+      <div class="modal-card" style="border:2px solid #38bdf8;box-shadow:0 0 24px rgba(56,189,248,0.28);">
+        <div class="modal-header">
+          <span class="modal-title" style="color:#7dd3fc;">☁️ Configurar Sincronização GitHub</span>
+          <button type="button" class="btn-fechar" onclick="document.getElementById('modalSyncToken').classList.remove('aberta')">✕</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px;font-size:13px;">
+          <div style="padding:10px;background:rgba(250,204,21,0.12);border:1px solid #eab308;border-radius:8px;color:#fef08a;font-size:12px;line-height:1.4;">
+            ⚠️ Ainda não tens um Token Pessoal do GitHub guardado neste dispositivo. Cola o teu token abaixo para sincronizar pontos automaticamente entre o telemóvel e o computador.
+          </div>
+          <label for="inputSyncModalRepo" style="font-size:12px;font-weight:700;color:#cbd5e1;">Repositório (dono/repo):</label>
+          <input id="inputSyncModalRepo" type="text" placeholder="utilizador/repositorio" style="width:100%;box-sizing:border-box;padding:9px 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:13px;">
+          <label for="inputSyncModalToken" style="font-size:12px;font-weight:700;color:#7dd3fc;">Token Pessoal do GitHub (<code>ghp_...</code>):</label>
+          <input id="inputSyncModalToken" type="password" placeholder="Cola aqui o token ghp_..." autocomplete="off" style="width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:2px solid #38bdf8;background:#0f172a;color:#f8fafc;font-size:13px;">
+          <button id="btnGuardarSyncModal" type="button" style="width:100%;padding:11px;border:none;border-radius:8px;background:#0284c7;color:#fff;font-size:13.5px;font-weight:800;cursor:pointer;">💾 Guardar e Sincronizar Agora</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PASTA DE EVENTOS RECOLHÍVEL (ESCONDIDA POR DEFEITO) -->
+    <aside id="pastaEventosPainel" class="pasta-eventos-painel" style="display:none;">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:#1e293b;border-bottom:1px solid #334155;flex-shrink:0;">
+        <div style="font-weight:700;font-size:14px;">📂 Pasta de Eventos (<span id="pastaEventosContador">0</span>)</div>
+        <button type="button" onclick="alternarPastaEventos(false)" style="padding:4px 8px;border:1px solid #475569;border-radius:6px;background:#0f172a;color:#e2e8f0;font-size:12px;font-weight:700;cursor:pointer;">✖ Fechar</button>
+      </div>
+      <div style="padding:8px 12px;background:#0f172a;border-bottom:1px solid #334155;display:flex;flex-direction:column;gap:6px;flex-shrink:0;">
+        <div id="pastaEventosFicheiroAtivo" style="font-size:11.5px;color:#93c5fd;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📄 Ficheiro: pesqueiros.gpx</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+          <button type="button" id="btnGuardarGpxAtualizado" onclick="guardarGpxAtualizado()" style="padding:7px 8px;border:1px solid #34d399;border-radius:8px;background:#065f46;color:#ecfdf5;font-size:12px;font-weight:700;cursor:pointer;">💾 Guardar GPX</button>
+          <button type="button" onclick="exportarELimparGpxEventos()" style="padding:7px 8px;border:1px solid #f59e0b;border-radius:8px;background:#78350f;color:#fef3c7;font-size:12px;font-weight:700;cursor:pointer;">📤 Exportar e Limpar</button>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+          <button type="button" id="btnBackupEventosPc" onclick="window.BackupNautico && window.BackupNautico.guardarManual()" style="padding:7px 6px;border:1px solid #38bdf8;border-radius:8px;background:#0c4a6e;color:#e0f2fe;font-size:11px;font-weight:700;cursor:pointer;">☁️ Guardar Backup no PC</button>
+          <button type="button" id="btnRestaurarEventosPc" onclick="window.BackupNautico && window.BackupNautico.restaurarManual()" style="padding:7px 6px;border:1px solid #818cf8;border-radius:8px;background:#1e1b4b;color:#e0e7ff;font-size:11px;font-weight:700;cursor:pointer;">📥 Restaurar do PC</button>
+        </div>
+        <button type="button" id="btnSincronizarPontos" onclick="window.SyncGithubNautico && window.SyncGithubNautico.sincronizarAgora()" title="Sincronizar pontos com GitHub" style="display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 8px;border:1px solid #334155;border-radius:8px;background:#1e293b;color:#e2e8f0;font-size:11.5px;font-weight:600;cursor:pointer;">
+          <span id="syncDotPontos" style="width:8px;height:8px;border-radius:50%;background:#94a3b8;display:inline-block;"></span>
+          <span id="syncLblPontos">Sincronizar</span>
+        </button>
+      </div>
+      <div style="padding:10px 12px;display:flex;flex-direction:column;gap:8px;border-bottom:1px solid #334155;overflow-y:auto;flex-shrink:0;max-height:55vh;">
+        <div style="font-size:11.5px;font-weight:700;color:#38bdf8;text-transform:uppercase;">Tipo de Marca (Pesca):</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+          <button type="button" class="btn-tipo-marca" data-tipo="geral" onclick="selecionarTipoMarcaEvento('geral')" style="padding:7px 8px;border:1px solid #93c5fd;border-radius:8px;background:#2563eb;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">📍 Marca Atual</button>
+          <button type="button" class="btn-tipo-marca" data-tipo="rocha" onclick="selecionarTipoMarcaEvento('rocha')" style="padding:7px 8px;border:1px solid #334155;border-radius:8px;background:#1e293b;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">🪨 Rocha</button>
+          <button type="button" class="btn-tipo-marca" data-tipo="lula" onclick="selecionarTipoMarcaEvento('lula')" style="padding:7px 8px;border:1px solid #334155;border-radius:8px;background:#1e293b;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">🦑 Lula</button>
+          <button type="button" class="btn-tipo-marca" data-tipo="peguilho" onclick="selecionarTipoMarcaEvento('peguilho')" style="padding:7px 8px;border:1px solid #334155;border-radius:8px;background:#1e293b;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">🪝 Peguilho</button>
+        </div>
+        <input type="text" id="pastaEventoNome" placeholder="Nome do ponto (opcional)..." style="width:100%;box-sizing:border-box;padding:7px 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:13px;">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+          <input type="number" step="0.1" min="0" id="pastaEventoProfundidade" placeholder="Profundidade (m)" style="width:100%;box-sizing:border-box;padding:7px 8px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:12.5px;">
+          <select id="pastaEventoFundo" style="width:100%;box-sizing:border-box;padding:7px 8px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:12.5px;">
+            <option value="">Tipo de Fundo...</option>
+            <option value="Pedra">Pedra</option>
+            <option value="Areia">Areia</option>
+            <option value="Cascalho">Cascalho</option>
+            <option value="Lodo">Lodo</option>
+            <option value="Misto">Misto</option>
+          </select>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button type="button" onclick="marcarEventoAtual()" style="flex:1;padding:8px;border:none;border-radius:8px;background:#0284c7;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">📍 Marcar Aqui</button>
+          <button type="button" id="btnModoCliqueEvento" onclick="alternarModoCliqueEvento()" style="flex:1;padding:8px;border:1px solid #475569;border-radius:8px;background:#1e293b;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">🗺️ Clicar na Carta</button>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button type="button" id="btnAlterarMarcaPasta" onclick="window.abrirPainelAlterarMarca && window.abrirPainelAlterarMarca()" style="flex:1;padding:8px;border:1px solid #60a5fa;border-radius:8px;background:#1e3a8a;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">✏️ Alterar Marca</button>
+          <button type="button" id="btnSyncWifiPasta" onclick="window.abrirPainelSyncWifi && window.abrirPainelSyncWifi()" style="flex:1;padding:8px;border:1px solid #2dd4bf;border-radius:8px;background:#0f766e;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">🔄 Sincronizar (Wi-Fi)</button>
+        </div>
+        <div style="padding:8px;background:rgba(15,23,42,0.75);border:1px solid #334155;border-radius:8px;display:flex;flex-direction:column;gap:6px;">
+          <div style="font-size:11px;font-weight:700;color:#38bdf8;text-transform:uppercase;letter-spacing:0.4px;">🧭 Rasto, Deriva &amp; Emergência</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+            <button id="btnRastoTopo" type="button" onclick="window.alternarRastoContinuo && window.alternarRastoContinuo()" title="Ligar/Desligar rasto do trajeto do barco" style="background:#0f172a;color:#e2e8f0;border:1px solid #38bdf8;border-radius:8px;padding:7px 8px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">
+              〰️ Rasto
+            </button>
+            <button id="btnLimparRastoTopo" type="button" onclick="window.limparRastoLocal && window.limparRastoLocal()" title="Limpar rasto guardado" style="background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:8px;padding:7px 8px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">
+              🧹 Limpar Rasto
+            </button>
+            <button id="btnBarcoDeriva" type="button" onclick="window.alternarAvisoDeriva && window.alternarAvisoDeriva()" title="Ativar/Desativar aviso de Barco à Deriva (marca início, linha de deriva e alerta de raio)" style="background:#0f172a;color:#fde68a;border:1px solid #f59e0b;border-radius:8px;padding:7px 8px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">
+              ⚠️ Barco à Deriva
+            </button>
+            <button id="btnMobRapidoTop" type="button" onclick="window.marcarMobImediato && window.marcarMobImediato()" title="Gravar marca de emergência MOB (1 toque)" style="background:#dc2626;color:#fff;border:1px solid #fca5a5;border-radius:8px;padding:7px 8px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;box-shadow:0 0 8px rgba(239,68,68,0.35);">
+              🆘 MOB Rápido
+            </button>
+          </div>
+          <div id="rastosMultiplosContainer" class="rastos-multiplos-box"></div>
+        </div>
+        <details style="margin-top:2px;">
+          <summary style="font-size:11.5px;font-weight:700;color:#4ade80;cursor:pointer;padding:4px 0;">⚡ Marcas Rápidas (1 Toque)</summary>
+          <div style="margin:6px 0 4px 0;display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+            <span style="font-size:10.5px;color:#94a3b8;font-weight:700;">Cor:</span>
+            <div id="marcasRapidasPaletaCores" class="paleta-cores-inline">
+              <button type="button" class="paleta-cor-dot ativo" data-cor="" onclick="window.selecionarCorMarcaRapida && window.selecionarCorMarcaRapida('')" title="Cor padrão do símbolo" style="background:linear-gradient(135deg,#ef4444 33%,#22c55e 33%,#22c55e 66%,#3b82f6 66%);"></button>
+              <button type="button" class="paleta-cor-dot" data-cor="#ef4444" onclick="window.selecionarCorMarcaRapida && window.selecionarCorMarcaRapida('#ef4444')" title="Vermelho" style="background:#ef4444;"></button>
+              <button type="button" class="paleta-cor-dot" data-cor="#22c55e" onclick="window.selecionarCorMarcaRapida && window.selecionarCorMarcaRapida('#22c55e')" title="Verde" style="background:#22c55e;"></button>
+              <button type="button" class="paleta-cor-dot" data-cor="#2563eb" onclick="window.selecionarCorMarcaRapida && window.selecionarCorMarcaRapida('#2563eb')" title="Azul" style="background:#2563eb;"></button>
+              <button type="button" class="paleta-cor-dot" data-cor="#eab308" onclick="window.selecionarCorMarcaRapida && window.selecionarCorMarcaRapida('#eab308')" title="Amarelo" style="background:#eab308;"></button>
+              <button type="button" class="paleta-cor-dot" data-cor="#f97316" onclick="window.selecionarCorMarcaRapida && window.selecionarCorMarcaRapida('#f97316')" title="Laranja" style="background:#f97316;"></button>
+              <button type="button" class="paleta-cor-dot" data-cor="#a855f7" onclick="window.selecionarCorMarcaRapida && window.selecionarCorMarcaRapida('#a855f7')" title="Roxo" style="background:#a855f7;"></button>
+              <button type="button" class="paleta-cor-dot" data-cor="#f8fafc" onclick="window.selecionarCorMarcaRapida && window.selecionarCorMarcaRapida('#f8fafc')" title="Branco" style="background:#f8fafc;"></button>
+              <button type="button" class="paleta-cor-dot" data-cor="#0f172a" onclick="window.selecionarCorMarcaRapida && window.selecionarCorMarcaRapida('#0f172a')" title="Preto" style="background:#0f172a;"></button>
+            </div>
+          </div>
+          <div class="aorus-quick-grid">
+            <button type="button" onclick="marcarRapidoAorus('🔴','Posição','#ff4444','geral')">🔴 Posição</button>
+            <button type="button" onclick="marcarRapidoAorus('⚓','Âncora','#93c5fd','geral')">⚓ Âncora</button>
+            <button type="button" onclick="marcarRapidoAorus('🪨','Rocha','#f97316','rocha')">🪨 Rocha</button>
+            <button type="button" onclick="marcarRapidoAorus('🐟','Cardume','#2dd4bf','geral')">🐟 Cardume</button>
+            <button type="button" onclick="marcarRapidoAorus('🔺','Triângulo Vermelho','#ef4444','geral')">🔺 Triângulo</button>
+            <button type="button" onclick="marcarRapidoAorus('🏁','Destino','#f8fafc','geral')">🏁 Destino</button>
+            <button type="button" onclick="marcarRapidoAorus('🟢','Farol','#22c55e','geral')">🟢 Farol</button>
+            <button type="button" onclick="marcarRapidoAorus('🟡','Amarela','#facc15','geral')">🟡 Amarela</button>
+            <button type="button" onclick="marcarRapidoAorus('🆘','Emergência','#ef4444','geral')">🆘 Emerg.</button>
+            <button type="button" onclick="marcarRapidoAorus('☠️','Naufrágio','#a855f7','geral')">☠️ Naufrágio</button>
+            <button type="button" onclick="marcarRapidoAorus('🛟','Boia','#f97316','geral')">🛟 Boia</button>
+            <button type="button" onclick="marcarRapidoAorus('🚩','Bandeira','#ef4444','geral')">🚩 Bandeira</button>
+            <button type="button" onclick="marcarRapidoAorus('➕','Cruz','#2563eb','geral')">➕ Cruz</button>
+            <button type="button" onclick="marcarRapidoAorus('⭐','Estrela','#eab308','geral')">⭐ Estrela</button>
+            <button type="button" onclick="marcarRapidoAorus('🟦','Quadrado','#2563eb','geral')">🟦 Quadrado</button>
+            <button type="button" onclick="marcarRapidoAorus('⚪','Círculo','#f8fafc','geral')">⚪ Círculo</button>
+            <button type="button" onclick="marcarRapidoAorus('⚠️','Baixio','#eab308','geral')">⚠️ Baixio</button>
+            <button type="button" onclick="marcarRapidoAorus('🕸️','Rede/Armação','#f97316','geral')">🕸️ Rede</button>
+          </div>
+        </details>
+      </div>
+      <div id="pastaEventosLista" style="padding:10px 12px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;flex:1;"></div>
+    </aside>
+
+    <!-- JANELA DE OPÇÕES / EDIÇÃO DE MARCA ESTILO OPENCPN -->
+    <div id="opcoesPontoModal" class="opcoes-ponto-overlay" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="opcoesPontoTitulo" onclick="if(event.target===this) fecharOpcoesPonto()">
+      <div class="opcoes-ponto-card">
+        <div class="opcoes-ponto-header">
+          <div id="opcoesPontoTitulo" class="opcoes-ponto-titulo">✏️ Alterar Marca</div>
+          <button type="button" id="btnFecharOpcoesPonto" class="opcoes-ponto-fechar" onclick="fecharOpcoesPonto()" title="Fechar">✖</button>
+        </div>
+        <div class="opcoes-ponto-body">
+          <label class="opcoes-ponto-label" for="opcoesPontoSelect">Selecionar Marca Guardada</label>
+          <select id="opcoesPontoSelect" class="opcoes-ponto-input" onchange="window.selecionarMarcaEdicaoPorId && window.selecionarMarcaEdicaoPorId(this.value)"></select>
+
+          <div class="opcoes-ponto-coords-box">
+            <div id="opcoesPontoCoordsNaut" class="opcoes-ponto-coords-naut">--</div>
+            <div class="opcoes-ponto-coords-sub">
+              <span id="opcoesPontoCoordsDec">--</span>
+              <span id="opcoesPontoTipoBadge" class="opcoes-ponto-badge">📍 Marca Atual</span>
+            </div>
+          </div>
+
+          <label class="opcoes-ponto-label" for="opcoesPontoNome">Nome da Marca</label>
+          <input type="text" id="opcoesPontoNome" class="opcoes-ponto-input" placeholder="Nome do pesqueiro ou marca...">
+
+          <div class="opcoes-ponto-coords-grid">
+            <div>
+              <label class="opcoes-ponto-label" for="opcoesPontoLat">Latitude (Graus Min)</label>
+              <input type="text" id="opcoesPontoLat" class="opcoes-ponto-input" placeholder="37° 04.520' N" oninput="window.atualizarPreviewCoordsEdicao && window.atualizarPreviewCoordsEdicao()">
+            </div>
+            <div>
+              <label class="opcoes-ponto-label" for="opcoesPontoLon">Longitude (Graus Min)</label>
+              <input type="text" id="opcoesPontoLon" class="opcoes-ponto-input" placeholder="008° 40.150' W" oninput="window.atualizarPreviewCoordsEdicao && window.atualizarPreviewCoordsEdicao()">
+            </div>
+          </div>
+
+          <label class="opcoes-ponto-label">Tipo de Pesca</label>
+          <div class="opcoes-ponto-tipos">
+            <button type="button" class="opcoes-tipo-btn" data-tipo="geral" onclick="selecionarTipoOpcoesPonto('geral')">📍 Marca Atual</button>
+            <button type="button" class="opcoes-tipo-btn" data-tipo="rocha" onclick="selecionarTipoOpcoesPonto('rocha')">🪨 Rocha</button>
+            <button type="button" class="opcoes-tipo-btn" data-tipo="lula" onclick="selecionarTipoOpcoesPonto('lula')">🦑 Lula</button>
+            <button type="button" class="opcoes-tipo-btn" data-tipo="peguilho" onclick="selecionarTipoOpcoesPonto('peguilho')">🪝 Peguilho</button>
+          </div>
+
+          <div class="opcoes-ponto-icone-cor-grid">
+            <div>
+              <label class="opcoes-ponto-label" for="opcoesPontoIcone">Símbolo</label>
+              <select id="opcoesPontoIcone" class="opcoes-ponto-input" onchange="window.atualizarBadgeEdicaoMarca && window.atualizarBadgeEdicaoMarca()">
+                <option value="📍">📍 Marca</option>
+                <option value="⚓">⚓ Âncora</option>
+                <option value="🪨">🪨 Rocha</option>
+                <option value="🦑">🦑 Lula</option>
+                <option value="🪝">🪝 Peguilho</option>
+                <option value="🐟">🐟 Peixe / Cardume</option>
+                <option value="🔴">🔴 Posição</option>
+                <option value="🔺">🔺 Triângulo Vermelho</option>
+                <option value="🏁">🏁 Destino</option>
+                <option value="🟢">🟢 Farol / Bola Verde</option>
+                <option value="🟡">🟡 Amarela</option>
+                <option value="🆘">🆘 Emergência</option>
+                <option value="☠️">☠️ Naufrágio</option>
+                <option value="🛟">🛟 Boia</option>
+                <option value="🚩">🚩 Bandeira</option>
+                <option value="➕">➕ Cruz</option>
+                <option value="⭐">⭐ Estrela</option>
+                <option value="🟦">🟦 Quadrado</option>
+                <option value="⚪">⚪ Círculo</option>
+                <option value="⚠️">⚠️ Baixio</option>
+                <option value="🕸️">🕸️ Rede / Armação</option>
+              </select>
+            </div>
+            <div>
+              <label class="opcoes-ponto-label" for="opcoesPontoCor">Cor</label>
+              <input type="color" id="opcoesPontoCor" class="opcoes-ponto-input opcoes-ponto-color" value="#2563eb" onchange="window.sincronizarPaletaEdicao && window.sincronizarPaletaEdicao(this.value)">
+            </div>
+          </div>
+
+          <div class="paleta-cores-box">
+            <span class="opcoes-ponto-label" style="margin:0;">Paleta Rápida:</span>
+            <div id="opcoesPontoPaletaCores" class="paleta-cores-inline">
+              <button type="button" class="paleta-cor-dot" data-cor="#ef4444" onclick="window.selecionarCorEdicaoMarca && window.selecionarCorEdicaoMarca('#ef4444')" title="Vermelho" style="background:#ef4444;"></button>
+              <button type="button" class="paleta-cor-dot" data-cor="#22c55e" onclick="window.selecionarCorEdicaoMarca && window.selecionarCorEdicaoMarca('#22c55e')" title="Verde" style="background:#22c55e;"></button>
+              <button type="button" class="paleta-cor-dot" data-cor="#2563eb" onclick="window.selecionarCorEdicaoMarca && window.selecionarCorEdicaoMarca('#2563eb')" title="Azul" style="background:#2563eb;"></button>
+              <button type="button" class="paleta-cor-dot" data-cor="#eab308" onclick="window.selecionarCorEdicaoMarca && window.selecionarCorEdicaoMarca('#eab308')" title="Amarelo" style="background:#eab308;"></button>
+              <button type="button" class="paleta-cor-dot" data-cor="#f97316" onclick="window.selecionarCorEdicaoMarca && window.selecionarCorEdicaoMarca('#f97316')" title="Laranja" style="background:#f97316;"></button>
+              <button type="button" class="paleta-cor-dot" data-cor="#a855f7" onclick="window.selecionarCorEdicaoMarca && window.selecionarCorEdicaoMarca('#a855f7')" title="Roxo" style="background:#a855f7;"></button>
+              <button type="button" class="paleta-cor-dot" data-cor="#f8fafc" onclick="window.selecionarCorEdicaoMarca && window.selecionarCorEdicaoMarca('#f8fafc')" title="Branco" style="background:#f8fafc;"></button>
+              <button type="button" class="paleta-cor-dot" data-cor="#0f172a" onclick="window.selecionarCorEdicaoMarca && window.selecionarCorEdicaoMarca('#0f172a')" title="Preto" style="background:#0f172a;"></button>
+            </div>
+          </div>
+
+          <div class="opcoes-ponto-coords-grid">
+            <div>
+              <label class="opcoes-ponto-label" for="opcoesPontoProfundidade">Profundidade (m) <span style="font-weight:400;color:#94a3b8;">(opcional)</span></label>
+              <input type="number" step="0.1" min="0" id="opcoesPontoProfundidade" class="opcoes-ponto-input" placeholder="Ex: 24.5">
+            </div>
+            <div>
+              <label class="opcoes-ponto-label" for="opcoesPontoFundo">Tipo de Fundo <span style="font-weight:400;color:#94a3b8;">(opcional)</span></label>
+              <select id="opcoesPontoFundo" class="opcoes-ponto-input">
+                <option value="">Não definido</option>
+                <option value="Pedra">Pedra</option>
+                <option value="Areia">Areia</option>
+                <option value="Cascalho">Cascalho</option>
+                <option value="Lodo">Lodo</option>
+                <option value="Misto">Misto</option>
+              </select>
+            </div>
+          </div>
+
+          <label class="opcoes-ponto-label" for="opcoesPontoNota">Observações</label>
+          <textarea id="opcoesPontoNota" class="opcoes-ponto-textarea" rows="2" placeholder="Fundo, profundidade, melhor maré, isco..."></textarea>
+
+          <button type="button" id="btnGuardarOpcoesPonto" class="opcoes-ponto-btn-guardar" onclick="guardarOpcoesPonto()">💾 Guardar Alterações</button>
+
+          <div class="opcoes-ponto-acoes">
+            <button type="button" id="btnNavOpcoesPonto" class="opcoes-ponto-btn-nav" onclick="navegarOpcoesPonto()">🧭 Navegar para aqui</button>
+            <button type="button" id="btnDiarioOpcoesPonto" class="opcoes-ponto-btn-diario" onclick="registarDiarioOpcoesPonto()">📓 Registar no Diário</button>
+          </div>
+
+          <div id="opcoesPontoApagarPasso1" class="opcoes-ponto-apagar-box">
+            <button type="button" id="btnPedirApagarPonto" class="opcoes-ponto-btn-apagar" onclick="pedirConfirmacaoApagarPonto()">🗑️ Apagar Marca</button>
+          </div>
+          <div id="opcoesPontoApagarPasso2" class="opcoes-ponto-confirm-box" style="display:none;">
+            <span class="opcoes-ponto-confirm-txt">⚠️ Apagar esta marca?</span>
+            <div class="opcoes-ponto-confirm-btns">
+              <button type="button" id="btnConfirmarApagarPonto" class="opcoes-ponto-btn-confirmar" onclick="confirmarApagarOpcoesPonto()">Confirmar Apagar?</button>
+              <button type="button" id="btnCancelarApagarPonto" class="opcoes-ponto-btn-cancelar" onclick="cancelarConfirmacaoApagarPonto()">Cancelar</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAINEL DE SINCRONIZAÇÃO WI-FI LOCAL (PC <-> TELEMÓVEL) -->
+    <div id="syncWifiModal" class="opcoes-ponto-overlay" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="syncWifiTitulo" onclick="if(event.target===this && window.fecharPainelSyncWifi) window.fecharPainelSyncWifi()">
+      <div class="opcoes-ponto-card">
+        <div class="opcoes-ponto-header">
+          <div id="syncWifiTitulo" class="opcoes-ponto-titulo">🔄 Sincronizar Marcas (Wi-Fi)</div>
+          <button type="button" class="opcoes-ponto-fechar" onclick="window.fecharPainelSyncWifi && window.fecharPainelSyncWifi()" title="Fechar">✖</button>
+        </div>
+        <div class="opcoes-ponto-body">
+          <label class="opcoes-ponto-label" for="inputSyncWifiUrl">Endereço do Servidor Local (PC em Casa)</label>
+          <input type="url" id="inputSyncWifiUrl" class="opcoes-ponto-input" placeholder="http://IP-DO-SERVIDOR:8100" onchange="window.guardarUrlSyncWifi && window.guardarUrlSyncWifi()">
+
+          <div id="syncWifiStatus" style="padding:8px 10px;border-radius:8px;background:#020617;border:1px solid #1e293b;font-size:12px;color:#cbd5e1;line-height:1.4;">
+            Liga-te ao Wi-Fi de casa para enviar ou receber as tuas marcas entre o telemóvel e o PC.
+          </div>
+
+          <button type="button" id="btnEnviarMarcasWifi" class="opcoes-ponto-btn-guardar" onclick="window.enviarMarcasWifi && window.enviarMarcasWifi()">⬆️ Enviar Marcas para o PC</button>
+          <button type="button" id="btnReceberMarcasWifi" class="opcoes-ponto-btn-nav" style="padding:9px 12px;font-size:13px;" onclick="window.receberMarcasWifi && window.receberMarcasWifi()">⬇️ Receber Marcas do PC</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAINEL MODO GPS AORUS (100% HTML/JS/CSS) -->
+    <section id="aorusPanel" class="aorus-panel" style="display:none;" aria-label="Modo GPS Aorus">
+      <div class="aorus-grid-top">
+        <!-- Velocidade em Nós -->
+        <div class="aorus-card aorus-vel-card">
+          <div class="aorus-label">VELOCIDADE (SOG)</div>
+          <div class="aorus-vel-valor">
+            <span id="aorusVelNos">0.0</span>
+            <span class="aorus-unit">NÓS</span>
+          </div>
+          <div id="aorusVelKmh" class="aorus-sub">0.0 km/h</div>
+        </div>
+
+        <!-- Rumo e Bússola -->
+        <div class="aorus-card aorus-bussola-card">
+          <div class="aorus-label">RUMO / BÚSSOLA</div>
+          <div class="aorus-bussola-wrap">
+            <svg class="aorus-bussola-svg" viewBox="0 0 140 140" aria-hidden="true">
+              <circle cx="70" cy="70" r="64" fill="#060d18" stroke="#1e3a5f" stroke-width="3"/>
+              <g id="aorusBussolaRosa" style="transform-origin:70px 70px;transition:transform 0.2s ease-out;">
+                <text x="70" y="20" text-anchor="middle" fill="#ef4444" font-size="13" font-weight="800">N</text>
+                <text x="122" y="75" text-anchor="middle" fill="#cbd5e1" font-size="12" font-weight="700">E</text>
+                <text x="70" y="130" text-anchor="middle" fill="#cbd5e1" font-size="12" font-weight="700">S</text>
+                <text x="18" y="75" text-anchor="middle" fill="#cbd5e1" font-size="12" font-weight="700">W</text>
+                <line x1="70" y1="26" x2="70" y2="34" stroke="#ef4444" stroke-width="2.5"/>
+                <line x1="70" y1="106" x2="70" y2="114" stroke="#475569" stroke-width="2"/>
+                <line x1="26" y1="70" x2="34" y2="70" stroke="#475569" stroke-width="2"/>
+                <line x1="106" y1="70" x2="114" y2="70" stroke="#475569" stroke-width="2"/>
+              </g>
+              <g id="aorusBussolaAlvo" style="display:none;transform-origin:70px 70px;transition:transform 0.2s ease-out;">
+                <polygon points="70,16 63,34 77,34" fill="#ec4899"/>
+              </g>
+              <polygon points="70,40 62,82 70,75 78,82" fill="#38bdf8"/>
+            </svg>
+            <div class="aorus-rumo-txt">
+              <span id="aorusRumoGraus">---°</span>
+              <span id="aorusRumoCardeal" class="aorus-cardeal">N</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Coordenadas Grandes -->
+      <div id="aorusCoordsBox" class="aorus-card aorus-coords-card" title="Toca para alternar formato de coordenadas">
+        <div class="aorus-coords-head">
+          <span class="aorus-label">POSIÇÃO ATUAL (TOCA PARA FORMATO)</span>
+          <span class="aorus-meta">Prec: <b id="aorusPrecisao">±--m</b> · Sonda: <b id="aorusSonda">-- braças</b></span>
+        </div>
+        <div id="aorusLat" class="aorus-coord-big">--° --.---' N</div>
+        <div id="aorusLon" class="aorus-coord-big">---° --.---' W</div>
+      </div>
+
+      <!-- Pesqueiro Escolhido: Distância e Rumo -->
+      <div class="aorus-card aorus-alvo-card">
+        <div class="aorus-alvo-head">
+          <span id="aorusAlvoNome" class="aorus-alvo-nome">Sem pesqueiro selecionado</span>
+          <button id="aorusBtnCancelarNav" type="button" class="aorus-btn-cancelar" onclick="window.cancelarNavegacao()" style="display:none;">✕ Cancelar</button>
+        </div>
+        <div class="aorus-alvo-stats">
+          <div>
+            <div id="aorusAlvoDtw" class="aorus-stat-val">-- NM</div>
+            <div class="aorus-stat-lbl">DISTÂNCIA</div>
+          </div>
+          <div>
+            <div id="aorusAlvoBtw" class="aorus-stat-val">---°</div>
+            <div class="aorus-stat-lbl">RUMO AO PONTO</div>
+          </div>
+          <div>
+            <div id="aorusAlvoEta" class="aorus-stat-val">--:--</div>
+            <div class="aorus-stat-lbl">CHEGADA (ETA)</div>
+          </div>
+        </div>
+        <div id="aorusAlvoSteer" class="aorus-steer">Escolhe um pesqueiro</div>
+        <div class="aorus-acoes">
+          <button id="aorusBtnEscolherAlvo" type="button" class="aorus-btn aorus-btn-primario">🎯 Escolher Pesqueiro</button>
+          <button id="aorusBtnMarcarPonto" type="button" class="aorus-btn aorus-btn-secundario">📍 Marcar Ponto</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- BANNER DE ALERTA MOB EMERGÊNCIA -->
+    <div id="mobAlertaBanner" class="mob-alerta-banner" style="display:none;" role="alert">
+      <div class="mob-alerta-titulo">🆘 ALERTA MOB — MARCA DE EMERGÊNCIA GRAVADA!</div>
+      <div id="mobAlertaCoords" class="mob-alerta-coords">--</div>
+    </div>
+
+    <!-- NOTIFICAÇÃO TOAST -->
+    <div id="toastNotificacao" class="toast">Mensagem</div>
+
+    <!-- MODAL CRIAR NOVA MARCA / MOB (DDM + PROFUNDIDADE + TIPO DE FUNDO) -->
+    <div id="novaMarcaModal" class="opcoes-ponto-overlay" style="display:none;" role="dialog" aria-modal="true" onclick="if(event.target===this && window.fecharModalNovaMarca) window.fecharModalNovaMarca()">
+      <div class="opcoes-ponto-card">
+        <div class="opcoes-ponto-header">
+          <div class="opcoes-ponto-titulo">📍 Nova Marca de Pesca / MOB</div>
+          <button type="button" class="opcoes-ponto-fechar" onclick="window.fecharModalNovaMarca && window.fecharModalNovaMarca()" title="Fechar">✖</button>
+        </div>
+        <div class="opcoes-ponto-body">
+          <label class="opcoes-ponto-label" for="novaMarcaNome">Nome da Marca</label>
+          <input type="text" id="novaMarcaNome" class="opcoes-ponto-input" placeholder="Nome do pesqueiro ou marca...">
+
+          <div class="opcoes-ponto-coords-grid">
+            <div>
+              <label class="opcoes-ponto-label" for="novaMarcaLat">Latitude (Graus Min)</label>
+              <input type="text" id="novaMarcaLat" class="opcoes-ponto-input" placeholder="38° 42.000' N">
+            </div>
+            <div>
+              <label class="opcoes-ponto-label" for="novaMarcaLon">Longitude (Graus Min)</label>
+              <input type="text" id="novaMarcaLon" class="opcoes-ponto-input" placeholder="009° 27.000' W">
+            </div>
+          </div>
+
+          <div class="opcoes-ponto-coords-grid">
+            <div>
+              <label class="opcoes-ponto-label" for="novaMarcaProfundidade">Profundidade (m) <span style="font-weight:400;color:#94a3b8;">(opcional)</span></label>
+              <input type="number" step="0.1" min="0" id="novaMarcaProfundidade" class="opcoes-ponto-input" placeholder="Ex: 18.5">
+            </div>
+            <div>
+              <label class="opcoes-ponto-label" for="novaMarcaFundo">Tipo de Fundo <span style="font-weight:400;color:#94a3b8;">(opcional)</span></label>
+              <select id="novaMarcaFundo" class="opcoes-ponto-input">
+                <option value="">Não definido</option>
+                <option value="Pedra">Pedra</option>
+                <option value="Areia">Areia</option>
+                <option value="Cascalho">Cascalho</option>
+                <option value="Lodo">Lodo</option>
+                <option value="Misto">Misto</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="opcoes-ponto-icone-cor-grid">
+            <div>
+              <label class="opcoes-ponto-label" for="novaMarcaIcone">Símbolo Náutico</label>
+              <select id="novaMarcaIcone" class="opcoes-ponto-input">
+                <option value="📍">📍 Marca</option>
+                <option value="⚓">⚓ Âncora</option>
+                <option value="🪨">🪨 Rocha</option>
+                <option value="🦑">🦑 Lula</option>
+                <option value="🪝">🪝 Peguilho</option>
+                <option value="🐟">🐟 Peixe / Cardume</option>
+                <option value="🔴">🔴 Posição</option>
+                <option value="🔺">🔺 Triângulo Vermelho</option>
+                <option value="🏁">🏁 Destino</option>
+                <option value="🟢">🟢 Farol / Bola Verde</option>
+                <option value="🟡">🟡 Amarela</option>
+                <option value="🆘">🆘 Emergência</option>
+                <option value="☠️">☠️ Naufrágio</option>
+                <option value="🛟">🛟 Boia</option>
+                <option value="🚩">🚩 Bandeira</option>
+                <option value="➕">➕ Cruz</option>
+                <option value="⭐">⭐ Estrela</option>
+                <option value="🟦">🟦 Quadrado</option>
+                <option value="⚪">⚪ Círculo</option>
+                <option value="⚠️">⚠️ Baixio</option>
+                <option value="🕸️">🕸️ Rede / Armação</option>
+              </select>
+            </div>
+            <div>
+              <label class="opcoes-ponto-label" for="novaMarcaCor">Cor</label>
+              <input type="color" id="novaMarcaCor" class="opcoes-ponto-input opcoes-ponto-color" value="#2563eb" onchange="window.sincronizarPaletaNovaMarca && window.sincronizarPaletaNovaMarca(this.value)">
+            </div>
+          </div>
+
+          <div class="paleta-cores-box">
+            <span class="opcoes-ponto-label" style="margin:0;">Paleta Rápida:</span>
+            <div id="novaMarcaPaletaCores" class="paleta-cores-inline">
+              <button type="button" class="paleta-cor-dot" data-cor="#ef4444" onclick="window.selecionarCorNovaMarca && window.selecionarCorNovaMarca('#ef4444')" title="Vermelho" style="background:#ef4444;"></button>
+              <button type="button" class="paleta-cor-dot" data-cor="#22c55e" onclick="window.selecionarCorNovaMarca && window.selecionarCorNovaMarca('#22c55e')" title="Verde" style="background:#22c55e;"></button>
+              <button type="button" class="paleta-cor-dot ativo" data-cor="#2563eb" onclick="window.selecionarCorNovaMarca && window.selecionarCorNovaMarca('#2563eb')" title="Azul" style="background:#2563eb;"></button>
+              <button type="button" class="paleta-cor-dot" data-cor="#eab308" onclick="window.selecionarCorNovaMarca && window.selecionarCorNovaMarca('#eab308')" title="Amarelo" style="background:#eab308;"></button>
+              <button type="button" class="paleta-cor-dot" data-cor="#f97316" onclick="window.selecionarCorNovaMarca && window.selecionarCorNovaMarca('#f97316')" title="Laranja" style="background:#f97316;"></button>
+              <button type="button" class="paleta-cor-dot" data-cor="#a855f7" onclick="window.selecionarCorNovaMarca && window.selecionarCorNovaMarca('#a855f7')" title="Roxo" style="background:#a855f7;"></button>
+              <button type="button" class="paleta-cor-dot" data-cor="#f8fafc" onclick="window.selecionarCorNovaMarca && window.selecionarCorNovaMarca('#f8fafc')" title="Branco" style="background:#f8fafc;"></button>
+              <button type="button" class="paleta-cor-dot" data-cor="#0f172a" onclick="window.selecionarCorNovaMarca && window.selecionarCorNovaMarca('#0f172a')" title="Preto" style="background:#0f172a;"></button>
+            </div>
+          </div>
+
+          <label class="opcoes-ponto-label" for="novaMarcaNota">Observações</label>
+          <textarea id="novaMarcaNota" class="opcoes-ponto-textarea" rows="2" placeholder="Isco, maré, notas..."></textarea>
+
+          <button type="button" class="opcoes-ponto-btn-guardar" onclick="window.confirmarNovaMarca && window.confirmarNovaMarca()">💾 Guardar Marca</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAINEL CAMADAS NACIONAIS, BATIMETRIA E ZONA OFFLINE -->
+    <aside id="lmgvCamadasPainel" class="opcoes-ponto-overlay" style="display:none;" role="dialog" aria-modal="true" onclick="if(event.target===this && window.LmgvCore) window.LmgvCore.alternarPainelCamadas(false)">
+      <div class="opcoes-ponto-card" style="max-width:420px;">
+        <div class="opcoes-ponto-header">
+          <div class="opcoes-ponto-titulo">🗺️ Camadas, Portugal &amp; Offline</div>
+          <button type="button" class="opcoes-ponto-fechar" onclick="window.LmgvCore && window.LmgvCore.alternarPainelCamadas(false)" title="Fechar">✖</button>
+        </div>
+        <div class="opcoes-ponto-body" style="gap:10px;">
+          <div style="font-size:11.5px;font-weight:700;color:#38bdf8;text-transform:uppercase;">🇵🇹 Navegar em Portugal:</div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">
+            <button type="button" onclick="window.LmgvCore.irParaRegiaoPortugal('continente')" style="padding:7px 6px;border:1px solid #334155;border-radius:7px;background:#0f172a;color:#f8fafc;font-size:11.5px;font-weight:700;cursor:pointer;">🇵🇹 Continente</button>
+            <button type="button" onclick="window.LmgvCore.irParaRegiaoPortugal('madeira')" style="padding:7px 6px;border:1px solid #334155;border-radius:7px;background:#0f172a;color:#f8fafc;font-size:11.5px;font-weight:700;cursor:pointer;">🏝️ Madeira</button>
+            <button type="button" onclick="window.LmgvCore.irParaRegiaoPortugal('acores')" style="padding:7px 6px;border:1px solid #334155;border-radius:7px;background:#0f172a;color:#f8fafc;font-size:11.5px;font-weight:700;cursor:pointer;">🏝️ Açores</button>
+            <button type="button" onclick="window.LmgvCore.irParaRegiaoPortugal('norte')" style="padding:6px;border:1px solid #334155;border-radius:7px;background:#1e293b;color:#cbd5e1;font-size:11px;font-weight:600;cursor:pointer;">Norte</button>
+            <button type="button" onclick="window.LmgvCore.irParaRegiaoPortugal('lisboa')" style="padding:6px;border:1px solid #334155;border-radius:7px;background:#1e293b;color:#cbd5e1;font-size:11px;font-weight:600;cursor:pointer;">Lisboa/Centro</button>
+            <button type="button" onclick="window.LmgvCore.irParaRegiaoPortugal('algarve')" style="padding:6px;border:1px solid #334155;border-radius:7px;background:#1e293b;color:#cbd5e1;font-size:11px;font-weight:600;cursor:pointer;">Algarve</button>
+          </div>
+
+          <div style="font-size:11.5px;font-weight:700;color:#38bdf8;text-transform:uppercase;margin-top:4px;">🗺️ Carta Base:</div>
+          <div style="display:flex;flex-direction:column;gap:5px;font-size:12.5px;">
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+              <input type="radio" name="lmgvBaseLayer" value="terrestre" checked onchange="window.LmgvCore.selecionarCamadaBase('terrestre')">
+              <span>🗺️ Mapa Terrestre (OpenStreetMap)</span>
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+              <input type="radio" name="lmgvBaseLayer" value="oceano" onchange="window.LmgvCore.selecionarCamadaBase('oceano')">
+              <span>🌊 Carta Oceânica (ESRI Ocean)</span>
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+              <input type="radio" name="lmgvBaseLayer" value="satelite" onchange="window.LmgvCore.selecionarCamadaBase('satelite')">
+              <span>🛰️ Imagem de Satélite HD (Esri)</span>
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+              <input type="radio" name="lmgvBaseLayer" value="escuro" onchange="window.LmgvCore.selecionarCamadaBase('escuro')">
+              <span>🌌 Carta Náutica Noturna</span>
+            </label>
+          </div>
+
+          <div style="font-size:11.5px;font-weight:700;color:#38bdf8;text-transform:uppercase;margin-top:4px;">🌊 Camadas Marítimas:</div>
+          <div style="display:flex;flex-direction:column;gap:8px;padding:9px;background:#0f172a;border:1px solid #334155;border-radius:8px;font-size:12.5px;">
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+              <input type="checkbox" id="chkLmgvOpenSeaMap" onchange="window.LmgvCore.alternarCamadaOverlay('nautica', this.checked)">
+              <span>⚓ Camada Náutica (OpenSeaMap: faróis, boias, barras)</span>
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+              <input type="checkbox" id="chkLmgvIsobatasLocais" checked onchange="window.LmgvCore.alternarCamadaOverlay('isobatasLocais', this.checked)">
+              <span>📏 Isóbatas Portugal 100% Offline (5m–200m)</span>
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+              <input type="checkbox" id="chkLmgvBatimetria" onchange="window.LmgvCore.alternarCamadaOverlay('batimetria', this.checked)">
+              <span>🌊 Relevo Batimétrico EMODnet (até 12+ Milhas)</span>
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+              <input type="checkbox" id="chkLmgvIsobatas" onchange="window.LmgvCore.alternarCamadaOverlay('isobatas', this.checked)">
+              <span>📐 Linhas de Profundidade (Isóbatas WMS)</span>
+            </label>
+            <div style="display:flex;align-items:center;gap:8px;padding-left:24px;">
+              <span style="font-size:11.5px;color:#94a3b8;white-space:nowrap;">Transparência:</span>
+              <input type="range" id="lmgvBatimetriaOpacidade" min="0" max="100" value="70" oninput="window.LmgvCore.atualizarOpacidadeBatimetria(this.value)" style="flex:1;">
+              <span id="lmgvBatimetriaOpacidadeLbl" style="font-size:11.5px;font-weight:700;color:#38bdf8;min-width:34px;text-align:right;">70%</span>
+            </div>
+          </div>
+
+          <div style="margin-top:4px;padding:10px;background:rgba(15,23,42,0.85);border:1px solid #38bdf8;border-radius:8px;display:flex;flex-direction:column;gap:8px;">
+            <div style="font-size:11.5px;font-weight:800;color:#38bdf8;text-transform:uppercase;">🧭 Importar Carta Náutica</div>
+            <div style="font-size:11px;color:#cbd5e1;line-height:1.35;">
+              Compatível com cartas locais (<b>.mbtiles, .geojson, .gpx, .kml</b>) e servidores externos XYZ/TMS (Navionics / C-MAP / OpenCPN).
+            </div>
+
+            <input type="file" id="lmgvInputCartaLocal" accept=".mbtiles,.geojson,.json,.gpx,.kml" multiple style="display:none;" onchange="window.LmgvCore && window.LmgvCore.importarFicheirosCarta(this.files); this.value='';">
+            <button type="button" onclick="document.getElementById('lmgvInputCartaLocal').click()" style="width:100%;padding:8px 10px;border:1px dashed #38bdf8;border-radius:8px;background:#0c4a6e;color:#e0f2fe;font-size:12px;font-weight:700;cursor:pointer;">
+              📁 Carregar Ficheiro (.mbtiles, .geojson, .gpx, .kml)
+            </button>
+
+            <div style="display:flex;flex-direction:column;gap:5px;padding-top:4px;border-top:1px solid #1e293b;">
+              <input type="text" id="lmgvCartaXyzNome" class="opcoes-ponto-input" placeholder="Nome da carta (ex: Carta Navionics / OpenCPN)" style="font-size:12px;padding:6px 8px;">
+              <input type="url" id="lmgvCartaXyzUrl" class="opcoes-ponto-input" placeholder="URL XYZ/TMS: https://.../{z}/{x}/{y}.png" style="font-size:12px;padding:6px 8px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <label style="display:flex;align-items:center;gap:5px;font-size:11.5px;color:#cbd5e1;cursor:pointer;">
+                  <input type="checkbox" id="lmgvCartaXyzTms">
+                  <span>Formato TMS (y invertido)</span>
+                </label>
+                <button type="button" onclick="window.LmgvCore && window.LmgvCore.adicionarCartaXyz()" style="padding:6px 10px;border:none;border-radius:7px;background:#0284c7;color:#fff;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;">
+                  ➕ Adicionar Ligação
+                </button>
+              </div>
+            </div>
+
+            <div id="lmgvCartasImportadasLista" style="display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto;"></div>
+          </div>
+
+          <div style="margin-top:4px;padding:10px;background:rgba(2,132,199,0.14);border:1px solid #38bdf8;border-radius:8px;display:flex;flex-direction:column;gap:8px;">
+            <div style="font-size:12px;color:#e0f2fe;line-height:1.35;">
+              <b>📥 Guardar Zona Offline (~15 Milhas Náuticas)</b><br>
+              <span style="font-size:11px;color:#94a3b8;">Descarrega os mosaicos do mapa e batimetria da área visível no ecrã para navegar sem internet no mar.</span>
+            </div>
+            <button type="button" id="btnLmgvGuardarOffline" onclick="window.LmgvCore.iniciarDownloadZonaOffline()" style="width:100%;padding:9px 12px;border:none;border-radius:8px;background:#0284c7;color:#fff;font-size:13px;font-weight:800;cursor:pointer;">
+              📥 Guardar Zona Offline
+            </button>
+            <div id="lmgvOfflineProgressoBox" style="display:none;flex-direction:column;gap:6px;">
+              <div style="width:100%;height:10px;background:#0f172a;border-radius:999px;overflow:hidden;border:1px solid #334155;">
+                <div id="lmgvOfflineBarra" style="width:0%;height:100%;background:#10b981;transition:width 0.15s;"></div>
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <span id="lmgvOfflineProgressoTxt" style="font-size:11px;color:#cbd5e1;">A preparar...</span>
+                <button type="button" onclick="window.LmgvCore.cancelarDownloadZonaOffline()" style="padding:3px 8px;border:1px solid #ef4444;border-radius:6px;background:#450a0a;color:#fecaca;font-size:11px;font-weight:700;cursor:pointer;">Cancelar</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MODAL DE PRIVACIDADE E AVISO LEGAL (PRIMEIRA ABERTURA) -->
+    <div id="lmgvBoasVindasModal" class="opcoes-ponto-overlay" style="display:none;z-index:9999;" role="dialog" aria-modal="true">
+      <div class="opcoes-ponto-card" style="max-width:440px;border:2px solid #38bdf8;">
+        <div class="opcoes-ponto-header">
+          <div class="opcoes-ponto-titulo">⚓ Bem-vindo ao GPS LMGV</div>
+        </div>
+        <div class="opcoes-ponto-body" style="gap:12px;">
+          <div style="padding:12px;background:rgba(16,185,129,0.12);border:1px solid #10b981;border-radius:8px;font-size:13px;color:#ecfdf5;line-height:1.45;">
+            🔒 As suas marcas ficam guardadas exclusivamente na memória do seu telemóvel. Ninguém tem acesso aos seus pesqueiros.
+          </div>
+          <div style="padding:12px;background:rgba(245,158,11,0.14);border:1px solid #f59e0b;border-radius:8px;font-size:13px;color:#fef3c7;line-height:1.45;">
+            ⚠️ Aplicação auxiliar de navegação. Não substitui cartas náuticas oficiais nem os equipamentos obrigatórios da embarcação.
+          </div>
+          <div style="padding:10px;background:#0f172a;border:1px solid #334155;border-radius:8px;font-size:12px;color:#93c5fd;line-height:1.4;">
+            🎁 <b>Período Experimental de 30 Dias:</b> Todas as funções estão desbloqueadas gratuitamente durante 30 dias a partir de hoje.
+          </div>
+          <button type="button" onclick="window.LmgvCore && window.LmgvCore.aceitarBoasVindas()" class="opcoes-ponto-btn-guardar" style="font-size:14px;padding:12px;">
+            ✅ Compreendi e Continuar
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL DE PERÍODO EXPERIMENTAL (30 DIAS) E ATIVAÇÃO -->
+    <div id="lmgvLicencaModal" class="opcoes-ponto-overlay" style="display:none;z-index:9998;" role="dialog" aria-modal="true" onclick="if(event.target===this && window.LmgvCore) window.LmgvCore.fecharModalLicenca()">
+      <div class="opcoes-ponto-card" style="max-width:420px;">
+        <div class="opcoes-ponto-header">
+          <div class="opcoes-ponto-titulo">🔑 Licença &amp; Período Experimental</div>
+          <button type="button" class="opcoes-ponto-fechar" onclick="window.LmgvCore && window.LmgvCore.fecharModalLicenca()" title="Fechar">✖</button>
+        </div>
+        <div class="opcoes-ponto-body" style="gap:10px;">
+          <div id="lmgvLicencaAvisoExtra" style="display:none;padding:10px;background:rgba(239,68,68,0.15);border:1px solid #ef4444;border-radius:8px;color:#fecaca;font-size:12.5px;line-height:1.4;"></div>
+          <div id="lmgvLicencaStatusTexto" style="padding:10px;background:#0f172a;border:1px solid #334155;border-radius:8px;font-size:12.5px;color:#e2e8f0;line-height:1.45;"></div>
+
+          <label class="opcoes-ponto-label" for="lmgvInputCodigoAtivacao">Código de Ativação</label>
+          <div style="display:flex;gap:6px;">
+            <input type="text" id="lmgvInputCodigoAtivacao" class="opcoes-ponto-input" placeholder="Ex: LMGV-XXXX-XXXX" style="text-transform:uppercase;">
+            <button type="button" onclick="window.LmgvCore && window.LmgvCore.tentarAtivarCodigo()" style="padding:8px 14px;border:none;border-radius:8px;background:#0284c7;color:#fff;font-weight:800;font-size:12.5px;cursor:pointer;white-space:nowrap;">Ativar</button>
+          </div>
+          <div style="font-size:11px;color:#94a3b8;line-height:1.35;">
+            Nota: Mesmo após os 30 dias, o GPS em tempo real, velocidade e visualização/exportação das suas marcas guardadas continuam sempre disponíveis sem apagar nada.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL DAR OPINIÃO (E-MAIL / WHATSAPP) -->
+    <div id="lmgvOpiniaoModal" class="opcoes-ponto-overlay" style="display:none;z-index:9998;" role="dialog" aria-modal="true" onclick="if(event.target===this && window.LmgvCore) window.LmgvCore.fecharModalOpiniao()">
+      <div class="opcoes-ponto-card" style="max-width:420px;">
+        <div class="opcoes-ponto-header">
+          <div class="opcoes-ponto-titulo">💬 Dar Opinião — GPS LMGV</div>
+          <button type="button" class="opcoes-ponto-fechar" onclick="window.LmgvCore && window.LmgvCore.fecharModalOpiniao()" title="Fechar">✖</button>
+        </div>
+        <div class="opcoes-ponto-body" style="gap:10px;">
+          <label class="opcoes-ponto-label" for="lmgvOpiniaoCategoria">Área</label>
+          <select id="lmgvOpiniaoCategoria" class="opcoes-ponto-input">
+            <option value="Sugestão de Melhoria">Sugestão de Melhoria</option>
+            <option value="Cartas e Batimetria">Cartas e Batimetria</option>
+            <option value="Marcas e Pesca">Marcas e Pesca</option>
+            <option value="Modo Offline">Modo Offline</option>
+            <option value="Erro / Problema">Erro / Problema</option>
+          </select>
+
+          <label class="opcoes-ponto-label" for="lmgvOpiniaoTexto">A sua opinião ou sugestão</label>
+          <textarea id="lmgvOpiniaoTexto" class="opcoes-ponto-textarea" rows="4" placeholder="Escreve aqui o que gostavas de melhorar no GPS LMGV..."></textarea>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <button type="button" onclick="window.LmgvCore && window.LmgvCore.enviarOpiniaoEmail()" style="padding:10px;border:none;border-radius:8px;background:#0284c7;color:#fff;font-size:12.5px;font-weight:800;cursor:pointer;">📧 Enviar E-mail</button>
+            <button type="button" onclick="window.LmgvCore && window.LmgvCore.copiarOpiniaoWhatsapp()" style="padding:10px;border:1px solid #10b981;border-radius:8px;background:#065f46;color:#ecfdf5;font-size:12.5px;font-weight:800;cursor:pointer;">📋 Copiar p/ WhatsApp</button>
+          </div>
+          <button type="button" onclick="window.LmgvCore && window.LmgvCore.abrirWhatsappOpiniao()" style="width:100%;padding:9px;border:1px solid #22c55e;border-radius:8px;background:#14532d;color:#dcfce7;font-size:12px;font-weight:700;cursor:pointer;">💬 Abrir WhatsApp Diretamente</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCRIPTS LOCAIS -->
+  <script src="static/vendor/leaflet.js"></script>
+  <script src="static/vendor/leaflet.markercluster.js"></script>
+  <script src="static/vendor/togeojson.umd.js"></script>
+  <script src="static/lmgv_core.js?v=14"></script>
+  <script src="static/gps.js?v=14"></script>
+  <script src="static/gps_nmea_usb.js"></script>
+  <script src="static/pasta_eventos.js?v=14"></script>
+  <script src="static/aorus.js"></script>
+  <script src="static/meteorologia.js"></script>
+  <script src="static/diario_pesca.js"></script>
+  <script src="static/guia_montagens.js"></script>
+  <script src="static/agente_pesca_ui.js"></script>
+  <script src="static/backup_nautico.js"></script>
+  <script src="static/sync_github.js"></script>
+</body>
+</html>
