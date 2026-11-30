@@ -2509,7 +2509,7 @@
     if (btnCopiarMbWay) {
       btnCopiarMbWay.addEventListener('click', async () => {
         const elNumero = document.getElementById('mbwayNumeroDestaque');
-        const numero = (elNumero ? elNumero.textContent : '351-916638980').trim();
+        const numero = (elNumero ? elNumero.textContent : '916 638 980').trim();
         let copiado = false;
         if (navigator.clipboard && navigator.clipboard.writeText) {
           try {
