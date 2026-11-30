@@ -81,16 +81,63 @@ html, body {
   position: relative;
   z-index: 1001;
   flex-shrink: 0;
-  flex-wrap: wrap;
   padding: calc(var(--safe-top) + 4px) 10px 4px 10px;
   background: var(--bg-glass);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border-subtle);
   display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+}
+
+.top-bar-principal {
+  width: 100%;
+  display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 5px 8px;
+  gap: 6px;
+  min-height: 34px;
+}
+
+.top-bar-direita {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.btn-toggle-ferramentas {
+  background: rgba(14, 116, 144, 0.35);
+  color: #e0f2fe;
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  border-radius: 8px;
+  padding: 5px 9px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.2s, border-color 0.2s, transform 0.15s;
+}
+
+.btn-toggle-ferramentas:active {
+  transform: scale(0.95);
+}
+
+.btn-toggle-ferramentas.aberto {
+  background: rgba(30, 41, 59, 0.9);
+  border-color: rgba(148, 163, 184, 0.45);
+  color: #cbd5e1;
+}
+
+.painel-ferramentas-topo {
+  width: 100%;
+}
+
+.painel-ferramentas-topo.recolhido {
+  display: none !important;
 }
 
 .top-brand {
@@ -356,12 +403,11 @@ html, body {
 @media (min-width: 900px) {
   .top-bar {
     padding: 5px 14px;
-    gap: 6px 10px;
-    justify-content: space-between;
+    gap: 6px;
   }
 
   .top-actions {
-    justify-content: flex-end;
+    justify-content: flex-start;
     gap: 5px;
   }
 
@@ -1283,11 +1329,15 @@ html, body {
 
 @media (max-width: 480px) {
   .top-bar {
-    padding: calc(var(--safe-top) + 6px) 8px 6px 8px;
-    gap: 6px;
+    padding: calc(var(--safe-top) + 5px) 8px 5px 8px;
+    gap: 5px;
   }
   .top-title {
     display: none;
+  }
+  .btn-toggle-ferramentas {
+    padding: 4px 8px;
+    font-size: 11px;
   }
   .top-actions {
     width: 100%;
@@ -3052,4 +3102,105 @@ html, body {
   gap: 6px;
   font-size: 10.5px;
   color: #94a3b8;
+}
+
+/* BOTÃO E MODAL DE APOIO / DONATIVO MB WAY */
+.btn-apoiar-mbway {
+  background: #881337;
+  color: #ffe4e6;
+  border: 1px solid #fb7185;
+  border-radius: 8px;
+  padding: 6px 9px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.2s, transform 0.15s;
+}
+
+.btn-apoiar-mbway:active {
+  transform: scale(0.95);
+  background: #9f1239;
+}
+
+.modal-mbway-card {
+  max-width: 400px;
+}
+
+.mbway-texto {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #e2e8f0;
+}
+
+.mbway-numero-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1.5px solid #fb7185;
+  border-radius: 10px;
+  text-align: center;
+}
+
+.mbway-numero-label {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  color: #fda4af;
+}
+
+.mbway-numero-valor {
+  font-family: var(--font-mono);
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  color: #ffffff;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.btn-copiar-mbway {
+  width: 100%;
+  padding: 12px 14px;
+  border: none;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #be123c, #e11d48);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(225, 29, 72, 0.35);
+  transition: transform 0.15s, filter 0.2s;
+}
+
+.btn-copiar-mbway:active {
+  transform: scale(0.97);
+}
+
+.mbway-copia-confirmacao {
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid #10b981;
+  color: #a7f3d0;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.btn-fechar-mbway {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid #475569;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.7);
+  color: #cbd5e1;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
 }

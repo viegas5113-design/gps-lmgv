@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="static/vendor/MarkerCluster.Default.css">
   
   <!-- Estilos Customizados do GPS Móvel -->
-  <link rel="stylesheet" href="static/gps.css?v=14">
+  <link rel="stylesheet" href="static/gps.css?v=16">
 </head>
 <body>
   <div id="app-container">
@@ -29,27 +29,38 @@
 
     <!-- BARRA SUPERIOR TÁTICA -->
     <header class="top-bar">
-      <div class="top-brand">
-        <img class="top-avatar top-distico-barco" src="static/barco.svg" alt="BARCO" title="BARCO">
-        <div class="top-title">
-          <span>GPS LMGV</span>
-          <span class="top-sub">Cartografia Nacional</span>
+      <div class="top-bar-principal">
+        <div class="top-brand">
+          <img class="top-avatar top-distico-barco" src="static/barco.svg" alt="BARCO" title="BARCO">
+          <div class="top-title">
+            <span>GPS LMGV</span>
+            <span class="top-sub">Cartografia Nacional</span>
+          </div>
+        </div>
+
+        <!-- Badge de Estado do GPS do Telemóvel -->
+        <div id="gpsBadge" class="gps-badge a-procurar">
+          <div class="gps-dot"></div>
+          <span id="gpsBadgeTxt">A iniciar GPS...</span>
+        </div>
+
+        <div class="top-bar-direita">
+          <!-- Indicador de Modo GPS LMGV -->
+          <div class="modo-switch" aria-label="Modo de Navegação">
+            <span id="btnModoNautico" class="modo-btn ativo" style="cursor:default;" title="GPS LMGV">⚓ LMGV</span>
+          </div>
+
+          <!-- Botão único de recolher/expandir ferramentas do topo -->
+          <button id="btnToggleFerramentasTopo" type="button" class="btn-toggle-ferramentas aberto" aria-expanded="true" aria-controls="painelFerramentasTopo" title="Mostrar ou ocultar ferramentas do topo">
+            ▲ Ocultar
+          </button>
         </div>
       </div>
 
-      <!-- Badge de Estado do GPS do Telemóvel -->
-      <div id="gpsBadge" class="gps-badge a-procurar">
-        <div class="gps-dot"></div>
-        <span id="gpsBadgeTxt">A iniciar GPS...</span>
-      </div>
-
-      <!-- Indicador de Modo GPS LMGV -->
-      <div class="modo-switch" aria-label="Modo de Navegação">
-        <span id="btnModoNautico" class="modo-btn ativo" style="cursor:default;" title="GPS LMGV">⚓ LMGV</span>
-      </div>
-
-      <!-- Ações Rápidas de Topo -->
-      <div class="top-actions">
+      <!-- Contentor Recolhível de Ferramentas do Topo -->
+      <div id="painelFerramentasTopo" class="painel-ferramentas-topo">
+        <!-- Ações Rápidas de Topo -->
+        <div class="top-actions">
         <button id="btnLmgvCamadas" type="button" onclick="window.LmgvCore && window.LmgvCore.alternarPainelCamadas()" title="Camadas, Batimetria, Regiões de Portugal e Guardar Zona Offline" style="background:#0c4a6e;color:#e0f2fe;border:1px solid #38bdf8;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">
           🗺️ Camadas &amp; Offline
         </button>
@@ -58,6 +69,9 @@
         </button>
         <button id="btnDarOpiniaoTop" type="button" onclick="window.LmgvCore && window.LmgvCore.abrirModalOpiniao()" title="Enviar sugestões por e-mail ou WhatsApp" style="background:#065f46;color:#ecfdf5;border:1px solid #34d399;border-radius:8px;padding:6px 9px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">
           💬 Dar Opinião
+        </button>
+        <button id="btnApoiarMbWay" type="button" class="btn-apoiar-mbway" title="Apoiar o projeto via MB WAY">
+          ❤️ Apoiar
         </button>
         <div id="gpsNmeaUsbControlo" style="display:inline-flex;align-items:center;gap:4px;background:rgba(15,23,42,0.75);border:1px solid #334155;border-radius:8px;padding:2px 5px;white-space:nowrap;">
           <button id="btnGpsNmeaUsb" type="button" title="Ligar Antena GPS USB via Web Serial API" style="background:#0369a1;color:#fff;border:1px solid #38bdf8;border-radius:6px;padding:4px 8px;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;">
@@ -101,6 +115,7 @@
         <button id="btnAbrirDefinicoes" class="btn-icon" title="Definições">
           ⚙️
         </button>
+        </div>
       </div>
     </header>
 
@@ -296,6 +311,14 @@
           <div style="font-size:11px;color:#94a3b8;">
             O HTTPS garante acesso sem restrições ao GPS de alta precisão do smartphone em qualquer navegador moderno (Chrome, Safari, Firefox).
           </div>
+
+          <label for="chkArrancarFerramentasRecolhidasTelemovel" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;background:rgba(15,23,42,0.7);border:1px solid #334155;border-radius:8px;cursor:pointer;">
+            <span style="display:flex;flex-direction:column;gap:2px;">
+              <span style="font-size:12px;font-weight:700;color:#e2e8f0;">🛠️ Arrancar com ferramentas recolhidas no telemóvel</span>
+              <span style="font-size:10.5px;color:#94a3b8;">Inicia o painel de ferramentas fechado em ecrãs móveis (≤ 768px) para libertar o mapa.</span>
+            </span>
+            <input id="chkArrancarFerramentasRecolhidasTelemovel" type="checkbox" style="width:18px;height:18px;accent-color:#38bdf8;flex-shrink:0;cursor:pointer;">
+          </label>
 
           <div style="margin-top:6px;padding:10px;background:rgba(15,23,42,0.7);border:1px solid #334155;border-radius:8px;display:flex;flex-direction:column;gap:6px;">
             <label for="inputVigilanteAiUrl" style="font-size:12px;font-weight:700;color:#38bdf8;">🤖 Endereço do Servidor IA Local (Opcional):</label>
@@ -977,16 +1000,48 @@
         </div>
       </div>
     </div>
+
+    <!-- MODAL APOIAR / DONATIVO MB WAY -->
+    <div id="modalApoiarMbWay" class="opcoes-ponto-overlay" style="display:none;z-index:9998;" role="dialog" aria-modal="true" aria-labelledby="tituloApoiarMbWay">
+      <div class="opcoes-ponto-card modal-mbway-card">
+        <div class="opcoes-ponto-header">
+          <div id="tituloApoiarMbWay" class="opcoes-ponto-titulo">Apoiar o GPS LMGV ❤️</div>
+          <button type="button" id="btnFecharModalMbWayTopo" class="opcoes-ponto-fechar" title="Fechar">✖</button>
+        </div>
+        <div class="opcoes-ponto-body" style="gap:12px;">
+          <p class="mbway-texto">
+            Este GPS náutico é desenvolvido de forma independente. Se te ajuda nas tuas saídas ao mar, podes apoiar o projeto com qualquer valor via MB WAY.
+          </p>
+
+          <div class="mbway-numero-box">
+            <span class="mbway-numero-label">NÚMERO MB WAY</span>
+            <div id="mbwayNumeroDestaque" class="mbway-numero-valor">9XX XXX XXX</div>
+          </div>
+
+          <button type="button" id="btnCopiarMbWay" class="btn-copiar-mbway">
+            📋 Copiar Número MB WAY
+          </button>
+
+          <div id="mbwayCopiaConfirmacao" class="mbway-copia-confirmacao" style="display:none;" role="status" aria-live="polite">
+            ✅ Número copiado! Abre a app MB WAY para concluir.
+          </div>
+
+          <button type="button" id="btnFecharModalMbWay" class="btn-fechar-mbway">
+            Fechar
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- SCRIPTS LOCAIS -->
   <script src="static/vendor/leaflet.js"></script>
   <script src="static/vendor/leaflet.markercluster.js"></script>
   <script src="static/vendor/togeojson.umd.js"></script>
-  <script src="static/lmgv_core.js?v=14"></script>
-  <script src="static/gps.js?v=14"></script>
+  <script src="static/lmgv_core.js?v=16"></script>
+  <script src="static/gps.js?v=16"></script>
   <script src="static/gps_nmea_usb.js"></script>
-  <script src="static/pasta_eventos.js?v=14"></script>
+  <script src="static/pasta_eventos.js?v=16"></script>
   <script src="static/aorus.js"></script>
   <script src="static/meteorologia.js"></script>
   <script src="static/diario_pesca.js"></script>

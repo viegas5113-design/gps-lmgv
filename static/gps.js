@@ -32,7 +32,9 @@
     circuloPrecisao: null,
     linhaProa: null,
     filtroAtual: 'todos',
-    termoPesquisa: ''
+    termoPesquisa: '',
+    ferramentasTopoAbertas: true,
+    arrancarRecolhidoTelemovel: true
   };
 
   window.__vigilanteEstadoGps = estado;
@@ -2462,6 +2464,97 @@
         salvarPreferencias();
       });
     }
+
+    // 12. Recolher/Expandir Ferramentas do Topo
+    const btnToggleFerramentas = document.getElementById('btnToggleFerramentasTopo');
+    if (btnToggleFerramentas) {
+      btnToggleFerramentas.addEventListener('click', () => {
+        aplicarEstadoFerramentasTopo(!estado.ferramentasTopoAbertas, true);
+      });
+    }
+
+    const chkArrancarRecolhido = document.getElementById('chkArrancarFerramentasRecolhidasTelemovel');
+    if (chkArrancarRecolhido) {
+      chkArrancarRecolhido.checked = estado.arrancarRecolhidoTelemovel;
+      chkArrancarRecolhido.addEventListener('change', (e) => {
+        estado.arrancarRecolhidoTelemovel = e.target.checked;
+        salvarPreferencias();
+      });
+    }
+
+    // 13. Modal Apoiar / Donativo MB WAY
+    const btnApoiar = document.getElementById('btnApoiarMbWay');
+    const modalApoiar = document.getElementById('modalApoiarMbWay');
+    const btnFecharApoiarTopo = document.getElementById('btnFecharModalMbWayTopo');
+    const btnFecharApoiar = document.getElementById('btnFecharModalMbWay');
+    const btnCopiarMbWay = document.getElementById('btnCopiarMbWay');
+    const msgCopiaMbWay = document.getElementById('mbwayCopiaConfirmacao');
+
+    const fecharModalApoiar = () => {
+      if (modalApoiar) modalApoiar.style.display = 'none';
+    };
+
+    if (btnApoiar && modalApoiar) {
+      btnApoiar.addEventListener('click', () => {
+        if (msgCopiaMbWay) msgCopiaMbWay.style.display = 'none';
+        modalApoiar.style.display = 'flex';
+      });
+      modalApoiar.addEventListener('click', (e) => {
+        if (e.target === modalApoiar) fecharModalApoiar();
+      });
+    }
+    if (btnFecharApoiarTopo) btnFecharApoiarTopo.addEventListener('click', fecharModalApoiar);
+    if (btnFecharApoiar) btnFecharApoiar.addEventListener('click', fecharModalApoiar);
+
+    if (btnCopiarMbWay) {
+      btnCopiarMbWay.addEventListener('click', async () => {
+        const elNumero = document.getElementById('mbwayNumeroDestaque');
+        const numero = (elNumero ? elNumero.textContent : '9XX XXX XXX').trim();
+        let copiado = false;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          try {
+            await navigator.clipboard.writeText(numero);
+            copiado = true;
+          } catch (_) {}
+        }
+        if (!copiado) {
+          try {
+            const aux = document.createElement('textarea');
+            aux.value = numero;
+            aux.setAttribute('readonly', '');
+            aux.style.position = 'fixed';
+            aux.style.opacity = '0';
+            document.body.appendChild(aux);
+            aux.select();
+            copiado = document.execCommand('copy');
+            document.body.removeChild(aux);
+          } catch (_) {}
+        }
+        if (msgCopiaMbWay) {
+          msgCopiaMbWay.style.display = 'block';
+          if (!copiado) {
+            msgCopiaMbWay.textContent = '⚠️ Não foi possível copiar automaticamente. Seleciona o número acima.';
+          } else {
+            msgCopiaMbWay.textContent = '✅ Número copiado! Abre a app MB WAY para concluir.';
+          }
+        }
+      });
+    }
+  }
+
+  function aplicarEstadoFerramentasTopo(abertas, salvar = false) {
+    estado.ferramentasTopoAbertas = !!abertas;
+    const painel = document.getElementById('painelFerramentasTopo');
+    const btn = document.getElementById('btnToggleFerramentasTopo');
+    if (painel) {
+      painel.classList.toggle('recolhido', !estado.ferramentasTopoAbertas);
+    }
+    if (btn) {
+      btn.setAttribute('aria-expanded', estado.ferramentasTopoAbertas ? 'true' : 'false');
+      btn.classList.toggle('aberto', estado.ferramentasTopoAbertas);
+      btn.textContent = estado.ferramentasTopoAbertas ? '▲ Ocultar' : '🛠️ Ferramentas';
+    }
+    if (salvar) salvarPreferencias();
   }
 
   function setModoSeguir(ativo) {
@@ -2660,8 +2753,20 @@
           if (btn) btn.classList.add('ativo');
         }
         if (p.transmitirServidor !== undefined) estado.transmitirServidor = p.transmitirServidor;
+        if (p.ferramentasTopoAbertas !== undefined) {
+          estado.ferramentasTopoAbertas = !!p.ferramentasTopoAbertas;
+        }
+        if (p.arrancarRecolhidoTelemovel !== undefined) {
+          estado.arrancarRecolhidoTelemovel = !!p.arrancarRecolhidoTelemovel;
+        }
       }
     } catch (_) {}
+
+    const emTelemovel = window.matchMedia && window.matchMedia('(max-width: 768px)').matches;
+    const abrirInicial = (emTelemovel && estado.arrancarRecolhidoTelemovel)
+      ? false
+      : estado.ferramentasTopoAbertas;
+    aplicarEstadoFerramentasTopo(abrirInicial, false);
   }
 
   function salvarPreferencias() {
@@ -2670,7 +2775,9 @@
         unidadeVel: estado.unidadeVel,
         formatoCoord: estado.formatoCoord,
         modoNoturno: estado.modoNoturno,
-        transmitirServidor: estado.transmitirServidor
+        transmitirServidor: estado.transmitirServidor,
+        ferramentasTopoAbertas: estado.ferramentasTopoAbertas,
+        arrancarRecolhidoTelemovel: estado.arrancarRecolhidoTelemovel
       };
       localStorage.setItem('gps_lmgv_gps_prefs', JSON.stringify(p));
     } catch (_) {}

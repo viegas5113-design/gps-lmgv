@@ -1,20 +1,20 @@
 // Service Worker Offline-First para o GPS LMGV
 // Funciona 100% no telemóvel mesmo com o computador desligado e sem internet no mar.
 
-const CACHE_NAME = 'gps-lmgv-offline-v14';
+const CACHE_NAME = 'gps-lmgv-offline-v16';
 const TILE_CACHE_NAME = 'gps-lmgv-tiles-v1';
 
 const RECURSOS_ESSENCIAIS = [
   './',
   './index.html',
   './manifest.json',
-  './static/gps.css?v=14',
-  './static/gps.js?v=14',
-  './static/lmgv_core.js?v=14',
+  './static/gps.css?v=16',
+  './static/gps.js?v=16',
+  './static/lmgv_core.js?v=16',
   './static/gps_nmea_usb.js',
   './static/aorus.js',
   './static/meteorologia.js',
-  './static/pasta_eventos.js?v=14',
+  './static/pasta_eventos.js?v=16',
   './static/diario_pesca.js',
   './static/guia_montagens.js',
   './static/agente_pesca_ui.js',
