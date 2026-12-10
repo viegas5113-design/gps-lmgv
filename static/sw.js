@@ -1,25 +1,25 @@
 // Service Worker Offline-First para o GPS LMGV
 // Funciona 100% no telemóvel mesmo com o computador desligado e sem internet no mar.
 
-const CACHE_NAME = 'gps-lmgv-offline-v18';
+const CACHE_NAME = 'gps-lmgv-offline-v45';
 const TILE_CACHE_NAME = 'gps-lmgv-tiles-v1';
 
 const RECURSOS_ESSENCIAIS = [
   './',
   './index.html',
   './manifest.json',
-  './static/gps.css?v=18',
-  './static/gps.js?v=18',
-  './static/lmgv_core.js?v=18',
+  './static/gps.css?v=45',
+  './static/gps.js?v=45',
+  './static/lmgv_core.js?v=45',
   './static/gps_nmea_usb.js',
   './static/aorus.js',
   './static/meteorologia.js',
-  './static/pasta_eventos.js?v=18',
-  './static/diario_pesca.js',
+  './static/pasta_eventos.js?v=45',
+  './static/diario_pesca.js?v=45',
   './static/guia_montagens.js',
   './static/agente_pesca_ui.js',
-  './static/backup_nautico.js',
-  './static/sync_github.js',
+  './static/backup_nautico.js?v=45',
+  './static/sync_github.js?v=45',
   './static/barco.svg',
   './static/vendor/leaflet.css',
   './static/vendor/leaflet.js',
@@ -28,6 +28,7 @@ const RECURSOS_ESSENCIAIS = [
   './static/vendor/leaflet.markercluster.js',
   './static/vendor/togeojson.umd.js',
   './static/dados/batimetricas_portugal.geojson',
+  './static/curvas_submarinas_5m.geojson',
   './static/pesqueiros/lista.json'
 ];
 

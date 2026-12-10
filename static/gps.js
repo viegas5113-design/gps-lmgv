@@ -32,9 +32,7 @@
     circuloPrecisao: null,
     linhaProa: null,
     filtroAtual: 'todos',
-    termoPesquisa: '',
-    ferramentasTopoAbertas: true,
-    arrancarRecolhidoTelemovel: true
+    termoPesquisa: ''
   };
 
   window.__vigilanteEstadoGps = estado;
@@ -56,98 +54,14 @@
     solicitarWakeLock();
     registarServiceWorker();
     carregarPesqueirosDisponiveis();
+    sincronizarMarcasServidorAoArrancarGps();
   });
-
-  // Densidade de píxeis padrão Web a 96 DPI (~3780 px/metro)
-  const PX_POR_METRO_96DPI = 3779.527559;
-
-  function calcularEscalaCartograficaAtual() {
-    if (!estado.mapa) return null;
-    const centro = estado.mapa.getCenter();
-    const zoom = estado.mapa.getZoom();
-    const lat = centro ? centro.lat : COORD_PADRAO[0];
-    const cosLat = Math.max(0.01, Math.cos((lat * Math.PI) / 180));
-    const metrosPorPixel = (156543.03392 * cosLat) / Math.pow(2, zoom);
-    const bruto = metrosPorPixel * PX_POR_METRO_96DPI;
-    if (!Number.isFinite(bruto) || bruto <= 0) return null;
-
-    if (bruto >= 10000) return Math.round(bruto / 100) * 100;
-    if (bruto >= 1000) return Math.round(bruto / 50) * 50;
-    if (bruto >= 100) return Math.round(bruto / 10) * 10;
-    return Math.max(1, Math.round(bruto));
-  }
-
-  function formatarEscalaCartografica(denominador) {
-    if (!Number.isFinite(denominador) || denominador <= 0) return '1:-- ---';
-    return '1:' + String(denominador).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-  }
-
-  function atualizarEscalaCartografica() {
-    const elValor = document.getElementById('escalaCartograficaValor');
-    if (!elValor) return;
-    const escala = calcularEscalaCartograficaAtual();
-    elValor.textContent = formatarEscalaCartografica(escala);
-
-    const botoes = document.querySelectorAll('#escalaCartograficaMenu .escala-opcao-btn');
-    if (botoes.length > 0 && escala) {
-      botoes.forEach((btn) => {
-        const alvo = Number(btn.dataset.escala);
-        const diffRelativa = Math.abs(escala - alvo) / alvo;
-        btn.classList.toggle('ativo', diffRelativa < 0.08);
-      });
-    }
-  }
-
-  function aplicarEscalaCartografica(escalaAlvo) {
-    if (!estado.mapa || !Number.isFinite(escalaAlvo) || escalaAlvo <= 0) return;
-    const centro = estado.mapa.getCenter();
-    const lat = centro ? centro.lat : COORD_PADRAO[0];
-    const cosLat = Math.max(0.01, Math.cos((lat * Math.PI) / 180));
-    const zoomCalculado = Math.log2((156543.03392 * cosLat * PX_POR_METRO_96DPI) / escalaAlvo);
-    const minZ = typeof estado.mapa.getMinZoom === 'function' ? estado.mapa.getMinZoom() : 2;
-    const maxZ = typeof estado.mapa.getMaxZoom === 'function' ? estado.mapa.getMaxZoom() : 19;
-    const zoomFinal = Math.min(maxZ, Math.max(minZ, zoomCalculado));
-    estado.mapa.setZoom(zoomFinal);
-    atualizarEscalaCartografica();
-  }
-
-  function inicializarEscalaCartografica() {
-    const box = document.getElementById('escalaCartograficaBox');
-    const btn = document.getElementById('btnEscalaCartografica');
-    const menu = document.getElementById('escalaCartograficaMenu');
-    if (!box || !btn || !menu) return;
-
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const aberto = menu.style.display === 'flex';
-      menu.style.display = aberto ? 'none' : 'flex';
-    });
-
-    menu.querySelectorAll('.escala-opcao-btn').forEach((opBtn) => {
-      opBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const escalaAlvo = Number(opBtn.dataset.escala);
-        aplicarEscalaCartografica(escalaAlvo);
-        menu.style.display = 'none';
-      });
-    });
-
-    document.addEventListener('click', (e) => {
-      if (menu.style.display !== 'none' && !box.contains(e.target)) {
-        menu.style.display = 'none';
-      }
-    });
-
-    atualizarEscalaCartografica();
-  }
 
   function inicializarMapa() {
     estado.mapa = L.map('mapa', {
       zoomControl: false,
       attributionControl: false,
-      maxZoom: 19,
-      zoomSnap: 0.05,
-      zoomDelta: 0.5
+      maxZoom: 19
     }).setView(COORD_PADRAO, 7);
     window.mapaGpsNautico = estado.mapa;
 
@@ -235,6 +149,25 @@
       150: '#172554',
       200: '#0f172a'
     };
+    function configurarTooltipBatimetriaComAtraso(camada, conteudo, opcoes, aoPairar) {
+      camada.bindTooltip(conteudo, Object.assign({}, opcoes, { sticky: false }));
+      let hoverTimer = null;
+      camada.on('mouseover', (e) => {
+        const ponto = e && e.latlng ? e.latlng : null;
+        camada.closeTooltip();
+        clearTimeout(hoverTimer);
+        hoverTimer = setTimeout(() => {
+          if (typeof aoPairar === 'function') aoPairar();
+          camada.openTooltip(ponto);
+        }, 400);
+      });
+      camada.on('mouseout', () => {
+        clearTimeout(hoverTimer);
+        hoverTimer = null;
+        camada.closeTooltip();
+      });
+    }
+
     const grupoIsobatasPt = L.layerGroup();
     const geojsonIsobatasPt = L.geoJSON(null, {
       style: (feature) => {
@@ -252,12 +185,15 @@
         const regiao = (feature.properties && feature.properties.regiao) || 'Portugal';
         const bracas = (d / 1.8288).toFixed(1);
 
-        layer.bindTooltip(`⚓ ${rotulo} (${bracas} braças)`, {
-          sticky: true,
-          direction: 'top',
-          opacity: 0.95,
-          className: 'tooltip-batimetria'
-        });
+        configurarTooltipBatimetriaComAtraso(
+          layer,
+          `⚓ ${rotulo} (${bracas} braças)`,
+          {
+            direction: 'top',
+            opacity: 0.95,
+            className: 'tooltip-batimetria'
+          }
+        );
 
         layer.bindPopup(`
           <div style="font-family:sans-serif;font-size:13px;line-height:1.4;color:#0f172a;min-width:155px;">
@@ -305,11 +241,13 @@
       console.warn('Erro ao ativar camadas batimétricas:', errCamadas);
     }
 
+    window.dadosBatimetriaPortugal = [];
     try {
       fetch('static/dados/batimetricas_portugal.geojson')
         .then(r => r.ok ? r.json() : null)
         .then(dados => {
           if (!dados) return;
+          window.dadosBatimetriaPortugal = dados.features || [];
           try {
             geojsonIsobatasPt.addData(dados);
           } catch (errGeo) {
@@ -357,13 +295,17 @@
           </div>
         `;
 
-        bufferLayer.bindTooltip(tooltipHtml, {
-          sticky: true,
-          direction: "top",
-          offset: [0, -12],
-          opacity: 1,
-          className: "tooltip-batimetria"
-        });
+        configurarTooltipBatimetriaComAtraso(
+          bufferLayer,
+          tooltipHtml,
+          {
+            direction: "top",
+            offset: [0, -12],
+            opacity: 1,
+            className: "tooltip-batimetria"
+          },
+          () => atualizarBatimetriaHud(bracas, metros)
+        );
 
         bufferLayer.bindPopup(`
           <div style="font-family:sans-serif;font-size:13px;line-height:1.4;color:#0f172a;min-width:160px;">
@@ -459,10 +401,6 @@
         setModoSeguir(false);
       }
     });
-
-    // Indicador de Escala Cartográfica em Tempo Real (estilo MaxSea / OpenCPN)
-    inicializarEscalaCartografica();
-    estado.mapa.on('move zoom zoomend', atualizarEscalaCartografica);
 
     // Ao tocar no mapa, inspecionar coordenadas e permitir colocar barco
     estado.mapa.on('click', (e) => {
@@ -900,6 +838,55 @@
     }
   }
 
+  function procurarFeatureBatimetricaMaisProxima(features, lat, lon, passo = 2) {
+    if (!Array.isArray(features) || features.length === 0) return null;
+    let menorDist = Infinity;
+    let melhorFeature = null;
+    for (let i = 0; i < features.length; i++) {
+      const feat = features[i];
+      const coords = feat.geometry && feat.geometry.coordinates;
+      if (!coords) continue;
+      for (let j = 0; j < coords.length; j += passo) {
+        const pt = coords[j];
+        const dLat = lat - pt[1];
+        const dLon = lon - pt[0];
+        const distSq = dLat * dLat + dLon * dLon;
+        if (distSq < menorDist) {
+          menorDist = distSq;
+          melhorFeature = feat;
+        }
+      }
+    }
+    return melhorFeature ? { feature: melhorFeature, distSq: menorDist } : null;
+  }
+
+  window.obterProfundidadeBatimetria = function(lat, lon) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+    const resLocal = procurarFeatureBatimetricaMaisProxima(window.dadosBatimetria, lat, lon, 2);
+    let escolhido = (resLocal && resLocal.distSq < 0.0004) ? resLocal.feature : null;
+    let fonte = 'curvas_5m';
+    if (!escolhido) {
+      const resPt = procurarFeatureBatimetricaMaisProxima(window.dadosBatimetriaPortugal, lat, lon, 2);
+      if (resPt && resPt.distSq < 0.0025) {
+        escolhido = resPt.feature;
+        fonte = 'batimetricas_pt';
+      } else if (resLocal && resLocal.distSq < 0.0025) {
+        escolhido = resLocal.feature;
+      }
+    }
+    if (!escolhido || !escolhido.properties) return null;
+    const p = escolhido.properties;
+    const rawM = p.prof_m != null ? Math.abs(Number(p.prof_m)) : (p.profundidade != null ? Math.abs(Number(p.profundidade)) : 0);
+    const metros = rawM > 0 ? rawM : (p.bracas ? Number(p.bracas) * 1.8288 : 0);
+    if (!Number.isFinite(metros) || metros <= 0) return null;
+    const bracas = p.bracas || Math.round(metros / 1.8288);
+    return {
+      metros: Number(metros.toFixed(1)),
+      bracas,
+      fonte
+    };
+  };
+
   // ==========================================
   // BÚSSOLA / ORIENTAÇÃO DO DISPOSITIVO
   // ==========================================
@@ -932,196 +919,93 @@
   }
 
   // ==========================================
-  // PARSER E IMPORTAÇÃO ROBUSTA DE FICHEIROS GPX / KML / GEOJSON
+  // PARSER E IMPORTAÇÃO ROBUSTA DE FICHEIROS GPX
   // ==========================================
-  function extrairDeGeojsonParaImportacao(geojson, nomeFicheiro, novosWaypoints, novosTrilhos) {
-    if (!geojson || typeof geojson !== 'object') return;
-    let features = [];
-    if (geojson.type === 'FeatureCollection' && Array.isArray(geojson.features)) {
-      features = geojson.features;
-    } else if (geojson.type === 'Feature') {
-      features = [geojson];
-    } else if (geojson.type && geojson.coordinates) {
-      features = [{ type: 'Feature', properties: {}, geometry: geojson }];
-    }
-
-    const baseTs = Date.now();
-    let idx = 0;
-
-    for (const feat of features) {
-      if (!feat || !feat.geometry) continue;
-      const geom = feat.geometry;
-      const props = feat.properties || {};
-      const nomeBase = String(props.name || props.nome || props.title || '').trim();
-      const desc = String(props.description || props.desc || props.nota || '').trim();
-      const sym = String(props.sym || props.simbolo || 'Waypoint').trim();
-      const tipoTag = String(props.tipo || props.type || '').trim();
-      const cor = String(props.cor || props.color || '').trim();
-
-      if (geom.type === 'Point' && Array.isArray(geom.coordinates) && geom.coordinates.length >= 2) {
-        const lon = Number(geom.coordinates[0]);
-        const lat = Number(geom.coordinates[1]);
-        const ele = geom.coordinates.length >= 3 && Number.isFinite(Number(geom.coordinates[2])) ? Number(geom.coordinates[2]) : null;
-        if (Number.isFinite(lat) && Number.isFinite(lon)) {
-          novosWaypoints.push({
-            id: `wpt_${baseTs}_${idx++}`,
-            nome: nomeBase || `WPT_${estado.waypoints.length + novosWaypoints.length + 1}`,
-            lat,
-            lon,
-            ele,
-            desc,
-            sym,
-            cor,
-            tipo: tipoTag,
-            origem: nomeFicheiro
-          });
-        }
-      } else if (geom.type === 'MultiPoint' && Array.isArray(geom.coordinates)) {
-        for (const coord of geom.coordinates) {
-          if (!Array.isArray(coord) || coord.length < 2) continue;
-          const lon = Number(coord[0]);
-          const lat = Number(coord[1]);
-          if (Number.isFinite(lat) && Number.isFinite(lon)) {
-            novosWaypoints.push({
-              id: `wpt_${baseTs}_${idx++}`,
-              nome: nomeBase || `WPT_${estado.waypoints.length + novosWaypoints.length + 1}`,
-              lat,
-              lon,
-              ele: null,
-              desc,
-              sym,
-              cor,
-              tipo: tipoTag,
-              origem: nomeFicheiro
-            });
-          }
-        }
-      } else if (geom.type === 'LineString' && Array.isArray(geom.coordinates)) {
-        const pts = geom.coordinates
-          .filter(c => Array.isArray(c) && c.length >= 2 && Number.isFinite(Number(c[1])) && Number.isFinite(Number(c[0])))
-          .map(c => [Number(c[1]), Number(c[0])]);
-        if (pts.length > 0) {
-          novosTrilhos.push({ nome: nomeBase || `Trilho ${novosTrilhos.length + 1}`, pontos: pts });
-        }
-      } else if (geom.type === 'MultiLineString' && Array.isArray(geom.coordinates)) {
-        for (const linha of geom.coordinates) {
-          if (!Array.isArray(linha)) continue;
-          const pts = linha
-            .filter(c => Array.isArray(c) && c.length >= 2 && Number.isFinite(Number(c[1])) && Number.isFinite(Number(c[0])))
-            .map(c => [Number(c[1]), Number(c[0])]);
-          if (pts.length > 0) {
-            novosTrilhos.push({ nome: nomeBase || `Trilho ${novosTrilhos.length + 1}`, pontos: pts });
-          }
-        }
-      }
-    }
-  }
-
   function importarFicheiroGpxTexto(conteudoXml, nomeFicheiro = 'ficheiro.gpx') {
     try {
-      const ext = (String(nomeFicheiro).split('.').pop() || 'gpx').toLowerCase();
-      const rotuloTipo = ext === 'kml' ? 'KML' : (ext === 'geojson' || ext === 'json' ? 'GeoJSON' : 'GPX');
-      mostrarNotificacao(`A analisar ficheiro ${rotuloTipo}...`, 2000);
+      mostrarNotificacao('A analisar ficheiro GPX...', 2000);
+      const parser = new DOMParser();
+      const docXml = parser.parseFromString(conteudoXml, 'application/xml');
+
+      if (docXml.querySelector('parsererror')) {
+        throw new Error('Formato XML inválido ou ficheiro corrompido.');
+      }
 
       const novosWaypoints = [];
       const novosTrilhos = [];
 
-      if (ext === 'geojson' || ext === 'json') {
-        const geojson = JSON.parse(conteudoXml);
-        extrairDeGeojsonParaImportacao(geojson, nomeFicheiro, novosWaypoints, novosTrilhos);
-      } else if (ext === 'kml') {
-        const parser = new DOMParser();
-        const docKml = parser.parseFromString(conteudoXml, 'application/xml');
-        if (docKml.querySelector('parsererror')) {
-          throw new Error('Formato KML inválido ou ficheiro corrompido.');
+      // 1. Extração de Waypoints (<wpt>)
+      const wpts = docXml.getElementsByTagName('wpt');
+      for (let i = 0; i < wpts.length; i++) {
+        const el = wpts[i];
+        const lat = parseFloat(el.getAttribute('lat'));
+        const lon = parseFloat(el.getAttribute('lon'));
+
+        if (isNaN(lat) || isNaN(lon)) continue;
+
+        const nome = obterTextoTag(el, 'name') || `WPT_${estado.waypoints.length + novosWaypoints.length + 1}`;
+        const desc = obterTextoTag(el, 'desc') || '';
+        const ele = parseFloat(obterTextoTag(el, 'ele')) || null;
+        const sym = obterTextoTag(el, 'sym') || 'Waypoint';
+        const tipoTag = obterTextoTag(el, 'type') || '';
+
+        novosWaypoints.push({
+          id: `wpt_${Date.now()}_${i}`,
+          nome,
+          lat,
+          lon,
+          ele,
+          desc,
+          sym,
+          tipo: tipoTag,
+          origem: nomeFicheiro
+        });
+      }
+
+      // 2. Extração de Trilhos (<trk> -> <trkseg> -> <trkpt>)
+      const trks = docXml.getElementsByTagName('trk');
+      for (let t = 0; t < trks.length; t++) {
+        const nomeTrilho = obterTextoTag(trks[t], 'name') || `Trilho ${t + 1}`;
+        const trkpts = trks[t].getElementsByTagName('trkpt');
+        const coordenadasTrilho = [];
+
+        for (let p = 0; p < trkpts.length; p++) {
+          const lat = parseFloat(trkpts[p].getAttribute('lat'));
+          const lon = parseFloat(trkpts[p].getAttribute('lon'));
+          if (!isNaN(lat) && !isNaN(lon)) {
+            coordenadasTrilho.push([lat, lon]);
+          }
         }
-        if (!window.toGeoJSON || typeof window.toGeoJSON.kml !== 'function') {
-          throw new Error('Conversor KML indisponível.');
-        }
-        const geojson = window.toGeoJSON.kml(docKml);
-        extrairDeGeojsonParaImportacao(geojson, nomeFicheiro, novosWaypoints, novosTrilhos);
-      } else {
-        const parser = new DOMParser();
-        const docXml = parser.parseFromString(conteudoXml, 'application/xml');
 
-        if (docXml.querySelector('parsererror')) {
-          throw new Error('Formato XML inválido ou ficheiro corrompido.');
-        }
-
-        // 1. Extração de Waypoints (<wpt>)
-        const wpts = docXml.getElementsByTagName('wpt');
-        const baseTs = Date.now();
-        for (let i = 0; i < wpts.length; i++) {
-          const el = wpts[i];
-          const lat = parseFloat(el.getAttribute('lat'));
-          const lon = parseFloat(el.getAttribute('lon'));
-
-          if (isNaN(lat) || isNaN(lon)) continue;
-
-          const nome = obterTextoTag(el, 'name') || `WPT_${estado.waypoints.length + novosWaypoints.length + 1}`;
-          const desc = obterTextoTag(el, 'desc') || '';
-          const ele = parseFloat(obterTextoTag(el, 'ele')) || null;
-          const sym = obterTextoTag(el, 'sym') || 'Waypoint';
-          const tipoTag = obterTextoTag(el, 'type') || '';
-
-          novosWaypoints.push({
-            id: `wpt_${baseTs}_${i}`,
-            nome,
-            lat,
-            lon,
-            ele,
-            desc,
-            sym,
-            tipo: tipoTag,
-            origem: nomeFicheiro
+        if (coordenadasTrilho.length > 0) {
+          novosTrilhos.push({
+            nome: nomeTrilho,
+            pontos: coordenadasTrilho
           });
         }
+      }
 
-        // 2. Extração de Trilhos (<trk> -> <trkseg> -> <trkpt>)
-        const trks = docXml.getElementsByTagName('trk');
-        for (let t = 0; t < trks.length; t++) {
-          const nomeTrilho = obterTextoTag(trks[t], 'name') || `Trilho ${t + 1}`;
-          const trkpts = trks[t].getElementsByTagName('trkpt');
-          const coordenadasTrilho = [];
+      // 3. Extração de Rotas (<rte> -> <rtept>)
+      const rtes = docXml.getElementsByTagName('rte');
+      for (let r = 0; r < rtes.length; r++) {
+        const nomeRota = obterTextoTag(rtes[r], 'name') || `Rota ${r + 1}`;
+        const rtepts = rtes[r].getElementsByTagName('rtept');
+        const coordenadasRota = [];
 
-          for (let p = 0; p < trkpts.length; p++) {
-            const lat = parseFloat(trkpts[p].getAttribute('lat'));
-            const lon = parseFloat(trkpts[p].getAttribute('lon'));
-            if (!isNaN(lat) && !isNaN(lon)) {
-              coordenadasTrilho.push([lat, lon]);
-            }
-          }
-
-          if (coordenadasTrilho.length > 0) {
-            novosTrilhos.push({
-              nome: nomeTrilho,
-              pontos: coordenadasTrilho
-            });
+        for (let p = 0; p < rtepts.length; p++) {
+          const lat = parseFloat(rtepts[p].getAttribute('lat'));
+          const lon = parseFloat(rtepts[p].getAttribute('lon'));
+          if (!isNaN(lat) && !isNaN(lon)) {
+            coordenadasRota.push([lat, lon]);
           }
         }
 
-        // 3. Extração de Rotas (<rte> -> <rtept>)
-        const rtes = docXml.getElementsByTagName('rte');
-        for (let r = 0; r < rtes.length; r++) {
-          const nomeRota = obterTextoTag(rtes[r], 'name') || `Rota ${r + 1}`;
-          const rtepts = rtes[r].getElementsByTagName('rtept');
-          const coordenadasRota = [];
-
-          for (let p = 0; p < rtepts.length; p++) {
-            const lat = parseFloat(rtepts[p].getAttribute('lat'));
-            const lon = parseFloat(rtepts[p].getAttribute('lon'));
-            if (!isNaN(lat) && !isNaN(lon)) {
-              coordenadasRota.push([lat, lon]);
-            }
-          }
-
-          if (coordenadasRota.length > 0) {
-            novosTrilhos.push({
-              nome: nomeRota,
-              pontos: coordenadasRota,
-              ehRota: true
-            });
-          }
+        if (coordenadasRota.length > 0) {
+          novosTrilhos.push({
+            nome: nomeRota,
+            pontos: coordenadasRota,
+            ehRota: true
+          });
         }
       }
 
@@ -1154,11 +1038,11 @@
       }
 
       fecharModalImportar();
-      mostrarNotificacao(`${rotuloTipo} Carregado e Guardado: ${novosWaypoints.length} waypoints e ${novosTrilhos.length} linhas/trilhos.`, 3500);
+      mostrarNotificacao(`GPX Carregado: ${novosWaypoints.length} waypoints e ${novosTrilhos.length} linhas/trilhos.`, 3500);
 
     } catch (err) {
-      console.error('Falha ao processar ficheiro de marcas:', err);
-      mostrarNotificacao(`Erro ao ler ficheiro: ${err.message}`, 4000);
+      console.error('Falha ao processar GPX:', err);
+      mostrarNotificacao(`Erro ao ler GPX: ${err.message}`, 4000);
     }
   }
 
@@ -1256,13 +1140,9 @@
   window.criarIconeMarcaNautica = criarIconeMarcaNautica;
 
   function renderizarWaypointsGpx(listaWpts) {
-    if (!Array.isArray(listaWpts) || listaWpts.length === 0 || !estado.camadaWaypoints) return;
-    const marcadores = [];
-    for (let i = 0; i < listaWpts.length; i++) {
-      const wpt = listaWpts[i];
-      if (!wpt || !Number.isFinite(Number(wpt.lat)) || !Number.isFinite(Number(wpt.lon))) continue;
+    listaWpts.forEach(wpt => {
       const icone = criarIconeMarcaNautica(wpt.sym || wpt.simbolo, wpt.cor, wpt.nome);
-      const marcador = L.marker([Number(wpt.lat), Number(wpt.lon)], { icon: icone });
+      const marcador = L.marker([wpt.lat, wpt.lon], { icon: icone });
 
       marcador.on('click', () => {
         if (typeof window.abrirOpcoesPontoPorWaypoint === 'function') {
@@ -1271,17 +1151,8 @@
       });
 
       wpt.camada = marcador;
-      marcadores.push(marcador);
-    }
-
-    if (marcadores.length === 0) return;
-    if (typeof estado.camadaWaypoints.addLayers === 'function' && marcadores.length > 1) {
-      estado.camadaWaypoints.addLayers(marcadores);
-    } else {
-      for (let i = 0; i < marcadores.length; i++) {
-        estado.camadaWaypoints.addLayer(marcadores[i]);
-      }
-    }
+      estado.camadaWaypoints.addLayer(marcador);
+    });
   }
 
   function renderizarTrilhosGpx(trilhos) {
@@ -1966,84 +1837,46 @@
     return idStr.startsWith('mob_') || idStr.startsWith('ev-') || idStr.startsWith('ev_') || idStr.startsWith('sync_');
   }
 
-  function aplicarListaMarcasNoMapaGps(lista, substituir = false) {
-    if (!Array.isArray(lista)) return;
-
-    if (substituir) {
-      if (estado.camadaWaypoints && typeof estado.camadaWaypoints.clearLayers === 'function') {
-        estado.camadaWaypoints.clearLayers();
-      }
-      estado.waypoints = [];
-    }
-
-    if (lista.length === 0) {
-      if (substituir) {
-        atualizarContadorWaypoints();
-        atualizarListaWaypointsGaveta();
-      }
-      return;
-    }
-
-    const chavesExistentes = new Set(estado.waypoints.map(chaveUnicaWaypoint).filter(Boolean));
-    const novosParaAdicionar = [];
-    const baseTs = Date.now();
-
-    for (let i = 0; i < lista.length; i++) {
-      const ev = lista[i];
-      if (!ev) continue;
-      const lat = Number(ev.lat);
-      const lon = Number(ev.lon);
-      if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
-      const ehManual = ehPontoManual(ev);
-      const wpt = {
-        id: ev.id || `wpt_${baseTs}_${i}`,
-        nome: String(ev.nome || 'Ponto').trim(),
-        lat,
-        lon,
-        ele: ev.ele ?? null,
-        desc: ev.nota || ev.desc || '',
-        sym: ev.sym || ev.simbolo || 'Waypoint',
-        cor: ev.cor || '',
-        tipo: ev.tipo || '',
-        origem: ev.origem || (ehManual ? 'Manual' : 'Importado'),
-        manual: ehManual,
-        criadoEmTs: Number(ev.criadoEmTs) || (ev.criado_em ? Date.parse(String(ev.criado_em).replace(' ', 'T')) || 0 : 0)
-      };
-      const chave = chaveUnicaWaypoint(wpt);
-      if (!chave || chavesExistentes.has(chave)) continue;
-      chavesExistentes.add(chave);
-      novosParaAdicionar.push(wpt);
-    }
-
-    if (novosParaAdicionar.length > 0) {
-      renderizarWaypointsGpx(novosParaAdicionar);
-      estado.waypoints = estado.waypoints.concat(novosParaAdicionar);
-      atualizarContadorWaypoints();
-      atualizarListaWaypointsGaveta();
-    } else if (substituir) {
-      atualizarContadorWaypoints();
-      atualizarListaWaypointsGaveta();
-    }
-  }
-
-  window.sincronizarMarcasPersistentesNoGps = function(listaMarcas, substituir = false) {
-    aplicarListaMarcasNoMapaGps(listaMarcas, substituir);
-  };
-
-  async function carregarWaypointsSalvosLocalStorage() {
+  function carregarWaypointsSalvosLocalStorage() {
     try {
-      if (window.LmgvCore && typeof window.LmgvCore.carregarMarcasPersistentes === 'function') {
-        const res = await window.LmgvCore.carregarMarcasPersistentes();
-        if (res && Array.isArray(res.marcas) && res.marcas.length > 0) {
-          aplicarListaMarcasNoMapaGps(res.marcas, false);
-          return;
-        }
-      }
       const bruto = localStorage.getItem('gps_lmgv_pasta_eventos_v1');
       if (!bruto) return;
       const lista = JSON.parse(bruto);
       if (!Array.isArray(lista) || lista.length === 0) return;
-      aplicarListaMarcasNoMapaGps(lista, false);
+
+      const chavesExistentes = new Set(estado.waypoints.map(chaveUnicaWaypoint).filter(Boolean));
+      const novosParaAdicionar = [];
+
+      for (const ev of lista) {
+        if (!ehPontoManual(ev)) continue;
+        const lat = Number(ev.lat);
+        const lon = Number(ev.lon);
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+        const wpt = {
+          id: ev.id || `wpt_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+          nome: String(ev.nome || 'Ponto').trim(),
+          lat,
+          lon,
+          ele: ev.ele ?? null,
+          desc: ev.nota || ev.desc || '',
+          sym: ev.sym || ev.simbolo || 'Waypoint',
+          tipo: ev.tipo || '',
+          origem: 'Manual',
+          manual: true,
+          criadoEmTs: Number(ev.criadoEmTs) || (ev.criado_em ? Date.parse(String(ev.criado_em).replace(' ', 'T')) || 0 : 0)
+        };
+        const chave = chaveUnicaWaypoint(wpt);
+        if (!chave || chavesExistentes.has(chave)) continue;
+        chavesExistentes.add(chave);
+        novosParaAdicionar.push(wpt);
+      }
+
+      if (novosParaAdicionar.length > 0) {
+        renderizarWaypointsGpx(novosParaAdicionar);
+        estado.waypoints = estado.waypoints.concat(novosParaAdicionar);
+        atualizarContadorWaypoints();
+        atualizarListaWaypointsGaveta();
+      }
     } catch (_) {}
   }
 
@@ -2208,6 +2041,23 @@
     }
   };
 
+  function sincronizarMarcasServidorAoArrancarGps() {
+    if (MODO_ESTATICO_WEB) return;
+    const orig = String(window.location.origin || '');
+    const ehLocalOuTunnel =
+      /^https?:\/\/(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.|127\.0\.0\.1|localhost)/i.test(orig) ||
+      /^https:\/\/[-a-z0-9.]+\.trycloudflare\.com$/i.test(orig);
+    if (!ehLocalOuTunnel) return;
+
+    fetch('/api/marcas', { method: 'GET', cache: 'no-store' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(dados => {
+        if (!dados || !Array.isArray(dados.marcas) || dados.marcas.length === 0) return;
+        window.sincronizarMarcasRecebidasGps(dados.marcas);
+      })
+      .catch(() => {});
+  }
+
   window.abrirOpcoesPontoPorWaypointId = function(wptId) {
     const wpt = estado.waypoints.find(w => String(w.id) === String(wptId));
     if (wpt && typeof window.abrirOpcoesPontoPorWaypoint === 'function') {
@@ -2313,6 +2163,23 @@
       atualizarListaWaypointsGaveta();
     }
   };
+
+  function sincronizarMarcasServidorAoArrancarGps() {
+    if (MODO_ESTATICO_WEB) return;
+    const orig = String(window.location.origin || '');
+    const ehLocalOuTunnel =
+      /^https?:\/\/(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.|127\.0\.0\.1|localhost)/i.test(orig) ||
+      /^https:\/\/[-a-z0-9.]+\.trycloudflare\.com$/i.test(orig);
+    if (!ehLocalOuTunnel) return;
+
+    fetch('/api/marcas', { method: 'GET', cache: 'no-store' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(dados => {
+        if (!dados || !Array.isArray(dados.marcas) || dados.marcas.length === 0) return;
+        window.sincronizarMarcasRecebidasGps(dados.marcas);
+      })
+      .catch(() => {});
+  }
 
   // ==========================================
   // GESTÃO DA GAVETA E LISTA DE WAYPOINTS
@@ -2595,8 +2462,7 @@
       });
     });
 
-    // 6. Modal de Importação GPX / KML / GeoJSON
-    window.abrirModalImportar = abrirModalImportar;
+    // 6. Modal de Importação GPX
     const btnAbrirImportar = document.getElementById('btnAbrirImportar');
     if (btnAbrirImportar) btnAbrirImportar.addEventListener('click', abrirModalImportar);
 
@@ -2618,7 +2484,6 @@
           importarFicheiroGpxTexto(ev.target.result, file.name);
         };
         reader.readAsText(file);
-        e.target.value = '';
       });
 
       // Drag and Drop
@@ -2709,97 +2574,6 @@
         salvarPreferencias();
       });
     }
-
-    // 12. Recolher/Expandir Ferramentas do Topo
-    const btnToggleFerramentas = document.getElementById('btnToggleFerramentasTopo');
-    if (btnToggleFerramentas) {
-      btnToggleFerramentas.addEventListener('click', () => {
-        aplicarEstadoFerramentasTopo(!estado.ferramentasTopoAbertas, true);
-      });
-    }
-
-    const chkArrancarRecolhido = document.getElementById('chkArrancarFerramentasRecolhidasTelemovel');
-    if (chkArrancarRecolhido) {
-      chkArrancarRecolhido.checked = estado.arrancarRecolhidoTelemovel;
-      chkArrancarRecolhido.addEventListener('change', (e) => {
-        estado.arrancarRecolhidoTelemovel = e.target.checked;
-        salvarPreferencias();
-      });
-    }
-
-    // 13. Modal Apoiar / Donativo MB WAY
-    const btnApoiar = document.getElementById('btnApoiarMbWay');
-    const modalApoiar = document.getElementById('modalApoiarMbWay');
-    const btnFecharApoiarTopo = document.getElementById('btnFecharModalMbWayTopo');
-    const btnFecharApoiar = document.getElementById('btnFecharModalMbWay');
-    const btnCopiarMbWay = document.getElementById('btnCopiarMbWay');
-    const msgCopiaMbWay = document.getElementById('mbwayCopiaConfirmacao');
-
-    const fecharModalApoiar = () => {
-      if (modalApoiar) modalApoiar.style.display = 'none';
-    };
-
-    if (btnApoiar && modalApoiar) {
-      btnApoiar.addEventListener('click', () => {
-        if (msgCopiaMbWay) msgCopiaMbWay.style.display = 'none';
-        modalApoiar.style.display = 'flex';
-      });
-      modalApoiar.addEventListener('click', (e) => {
-        if (e.target === modalApoiar) fecharModalApoiar();
-      });
-    }
-    if (btnFecharApoiarTopo) btnFecharApoiarTopo.addEventListener('click', fecharModalApoiar);
-    if (btnFecharApoiar) btnFecharApoiar.addEventListener('click', fecharModalApoiar);
-
-    if (btnCopiarMbWay) {
-      btnCopiarMbWay.addEventListener('click', async () => {
-        const elNumero = document.getElementById('mbwayNumeroDestaque');
-        const numero = (elNumero ? elNumero.textContent : '916 638 980').trim();
-        let copiado = false;
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          try {
-            await navigator.clipboard.writeText(numero);
-            copiado = true;
-          } catch (_) {}
-        }
-        if (!copiado) {
-          try {
-            const aux = document.createElement('textarea');
-            aux.value = numero;
-            aux.setAttribute('readonly', '');
-            aux.style.position = 'fixed';
-            aux.style.opacity = '0';
-            document.body.appendChild(aux);
-            aux.select();
-            copiado = document.execCommand('copy');
-            document.body.removeChild(aux);
-          } catch (_) {}
-        }
-        if (msgCopiaMbWay) {
-          msgCopiaMbWay.style.display = 'block';
-          if (!copiado) {
-            msgCopiaMbWay.textContent = '⚠️ Não foi possível copiar automaticamente. Seleciona o número acima.';
-          } else {
-            msgCopiaMbWay.textContent = '✅ Número copiado! Abre a app MB WAY para concluir.';
-          }
-        }
-      });
-    }
-  }
-
-  function aplicarEstadoFerramentasTopo(abertas, salvar = false) {
-    estado.ferramentasTopoAbertas = !!abertas;
-    const painel = document.getElementById('painelFerramentasTopo');
-    const btn = document.getElementById('btnToggleFerramentasTopo');
-    if (painel) {
-      painel.classList.toggle('recolhido', !estado.ferramentasTopoAbertas);
-    }
-    if (btn) {
-      btn.setAttribute('aria-expanded', estado.ferramentasTopoAbertas ? 'true' : 'false');
-      btn.classList.toggle('aberto', estado.ferramentasTopoAbertas);
-      btn.textContent = estado.ferramentasTopoAbertas ? '▲ Ocultar' : '🛠️ Ferramentas';
-    }
-    if (salvar) salvarPreferencias();
   }
 
   function setModoSeguir(ativo) {
@@ -2998,20 +2772,8 @@
           if (btn) btn.classList.add('ativo');
         }
         if (p.transmitirServidor !== undefined) estado.transmitirServidor = p.transmitirServidor;
-        if (p.ferramentasTopoAbertas !== undefined) {
-          estado.ferramentasTopoAbertas = !!p.ferramentasTopoAbertas;
-        }
-        if (p.arrancarRecolhidoTelemovel !== undefined) {
-          estado.arrancarRecolhidoTelemovel = !!p.arrancarRecolhidoTelemovel;
-        }
       }
     } catch (_) {}
-
-    const emTelemovel = window.matchMedia && window.matchMedia('(max-width: 768px)').matches;
-    const abrirInicial = (emTelemovel && estado.arrancarRecolhidoTelemovel)
-      ? false
-      : estado.ferramentasTopoAbertas;
-    aplicarEstadoFerramentasTopo(abrirInicial, false);
   }
 
   function salvarPreferencias() {
@@ -3020,9 +2782,7 @@
         unidadeVel: estado.unidadeVel,
         formatoCoord: estado.formatoCoord,
         modoNoturno: estado.modoNoturno,
-        transmitirServidor: estado.transmitirServidor,
-        ferramentasTopoAbertas: estado.ferramentasTopoAbertas,
-        arrancarRecolhidoTelemovel: estado.arrancarRecolhidoTelemovel
+        transmitirServidor: estado.transmitirServidor
       };
       localStorage.setItem('gps_lmgv_gps_prefs', JSON.stringify(p));
     } catch (_) {}

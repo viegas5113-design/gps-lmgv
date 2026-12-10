@@ -16,10 +16,6 @@
   const KEY_CARTAS_IMPORTADAS = 'gps_lmgv_cartas_importadas_v1';
   const IDB_CARTAS_NAME = 'gps_lmgv_cartas_db';
   const IDB_CARTAS_STORE = 'cartas';
-  const IDB_MARCAS_NAME = 'gps_lmgv_marcas_db';
-  const IDB_MARCAS_STORE = 'marcas';
-  const KEY_PASTA_EVENTOS = 'gps_lmgv_pasta_eventos_v1';
-  const KEY_FICHEIRO_ATIVO = 'gps_lmgv_ficheiro_ativo_v1';
   const TILE_CACHE_NAME = 'gps-lmgv-tiles-v1';
   const DIAS_TRIAL = 30;
 
@@ -581,129 +577,6 @@
         tx.onerror = () => resolve();
       });
     } catch (_) {}
-  }
-
-  // ==========================================
-  // PERSISTÊNCIA DE MARCAS (IndexedDB + localStorage)
-  // ==========================================
-  let filaGravacaoMarcas = Promise.resolve();
-
-  function abrirIdbMarcas() {
-    return new Promise((resolve, reject) => {
-      if (!('indexedDB' in window)) {
-        reject(new Error('IndexedDB não suportado'));
-        return;
-      }
-      const req = indexedDB.open(IDB_MARCAS_NAME, 1);
-      req.onupgradeneeded = () => {
-        const db = req.result;
-        if (!db.objectStoreNames.contains(IDB_MARCAS_STORE)) {
-          db.createObjectStore(IDB_MARCAS_STORE);
-        }
-      };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
-  }
-
-  function limparMarcaParaPersistencia(m) {
-    if (!m || typeof m !== 'object') return null;
-    const lat = Number(m.lat);
-    const lon = Number(m.lon);
-    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
-    const copia = { ...m, lat, lon };
-    delete copia.camada;
-    return copia;
-  }
-
-  function guardarMarcasPersistentes(lista, ficheiroAtivo) {
-    const listaLimpa = Array.isArray(lista)
-      ? lista.map(limparMarcaParaPersistencia).filter(Boolean)
-      : [];
-    const nomeFicheiro = (ficheiroAtivo && String(ficheiroAtivo).trim()) || 'pesqueiros.gpx';
-
-    try {
-      localStorage.setItem(KEY_FICHEIRO_ATIVO, nomeFicheiro);
-    } catch (_) {}
-
-    try {
-      localStorage.setItem(KEY_PASTA_EVENTOS, JSON.stringify(listaLimpa));
-    } catch (_) {
-      // Se exceder o limite de ~5MB do localStorage (ex: 4.000+ pontos), remove cópia parcial obsoleta
-      try {
-        localStorage.removeItem(KEY_PASTA_EVENTOS);
-      } catch (_) {}
-    }
-
-    filaGravacaoMarcas = filaGravacaoMarcas
-      .catch(() => {})
-      .then(async () => {
-        try {
-          const db = await abrirIdbMarcas();
-          await new Promise((resolve, reject) => {
-            const tx = db.transaction(IDB_MARCAS_STORE, 'readwrite');
-            tx.objectStore(IDB_MARCAS_STORE).put(
-              {
-                marcas: listaLimpa,
-                ficheiroAtivo: nomeFicheiro,
-                atualizadoEm: Date.now()
-              },
-              'estado_marcas'
-            );
-            tx.oncomplete = () => resolve();
-            tx.onerror = () => reject(tx.error);
-          });
-        } catch (err) {
-          console.warn('Falha ao gravar marcas no IndexedDB:', err);
-        }
-      });
-
-    return filaGravacaoMarcas;
-  }
-
-  async function carregarMarcasPersistentes() {
-    let ficheiroLs = 'pesqueiros.gpx';
-    let marcasLs = [];
-    try {
-      const f = localStorage.getItem(KEY_FICHEIRO_ATIVO);
-      if (f && f.trim()) ficheiroLs = f.trim();
-      const bruto = localStorage.getItem(KEY_PASTA_EVENTOS);
-      if (bruto) {
-        const parsed = JSON.parse(bruto);
-        if (Array.isArray(parsed)) {
-          marcasLs = parsed.map(limparMarcaParaPersistencia).filter(Boolean);
-        }
-      }
-    } catch (_) {}
-
-    try {
-      const db = await abrirIdbMarcas();
-      const reg = await new Promise((resolve, reject) => {
-        const tx = db.transaction(IDB_MARCAS_STORE, 'readonly');
-        const req = tx.objectStore(IDB_MARCAS_STORE).get('estado_marcas');
-        req.onsuccess = () => resolve(req.result || null);
-        req.onerror = () => reject(req.error);
-      });
-
-      if (reg && Array.isArray(reg.marcas)) {
-        const marcasIdb = reg.marcas.map(limparMarcaParaPersistencia).filter(Boolean);
-        return {
-          marcas: marcasIdb,
-          ficheiroAtivo: (reg.ficheiroAtivo && String(reg.ficheiroAtivo).trim()) || ficheiroLs
-        };
-      }
-    } catch (err) {
-      console.warn('Falha ao ler marcas do IndexedDB, a usar localStorage:', err);
-    }
-
-    if (marcasLs.length > 0) {
-      await guardarMarcasPersistentes(marcasLs, ficheiroLs);
-    }
-
-    return {
-      marcas: marcasLs,
-      ficheiroAtivo: ficheiroLs
-    };
   }
 
   function guardarListaCartasLocal() {
@@ -1287,8 +1160,6 @@
     alternarCartaImportada,
     atualizarOpacidadeCartaImportada,
     centrarCartaImportada,
-    removerCartaImportada,
-    guardarMarcasPersistentes,
-    carregarMarcasPersistentes
+    removerCartaImportada
   };
 })();

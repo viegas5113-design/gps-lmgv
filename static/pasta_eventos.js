@@ -112,23 +112,12 @@
     return res;
   }
 
-  function ehMarcaValida(p) {
-    if (!p || typeof p !== 'object') return false;
-    const lat = Number(p.lat);
-    const lon = Number(p.lon);
-    return Number.isFinite(lat) && Number.isFinite(lon);
-  }
-
   function guardarLocal() {
     try {
-      const limpos = deduplicarEventos(eventos.filter(ehMarcaValida));
-      eventos = limpos;
-      if (window.LmgvCore && typeof window.LmgvCore.guardarMarcasPersistentes === 'function') {
-        window.LmgvCore.guardarMarcasPersistentes(limpos, ficheiroAtivo || DEFAULT_GPX_NAME);
-      } else {
-        localStorage.setItem(FILE_KEY, ficheiroAtivo || DEFAULT_GPX_NAME);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(limpos));
-      }
+      const apenasManuais = deduplicarEventos(eventos.filter(ehPontoManual));
+      eventos = apenasManuais;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(apenasManuais));
+      localStorage.setItem(FILE_KEY, ficheiroAtivo || DEFAULT_GPX_NAME);
     } catch (_) {}
     if (window.BackupNautico && typeof window.BackupNautico.agendarSilencioso === 'function') {
       window.BackupNautico.agendarSilencioso();
@@ -143,36 +132,16 @@
       if (!bruto) return [];
       const dados = JSON.parse(bruto);
       if (!Array.isArray(dados)) return [];
-      const limpos = deduplicarEventos(dados.filter(ehMarcaValida));
+      const limpos = deduplicarEventos(dados.filter(ehPontoManual));
+      if (limpos.length !== dados.length) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(limpos));
+        } catch (_) {}
+      }
       return limpos;
     } catch (_) {
       return [];
     }
-  }
-
-  async function carregarPersistenteAsync() {
-    if (!window.LmgvCore || typeof window.LmgvCore.carregarMarcasPersistentes !== 'function') {
-      return;
-    }
-    try {
-      const res = await window.LmgvCore.carregarMarcasPersistentes();
-      if (res && res.ficheiroAtivo) {
-        ficheiroAtivo = res.ficheiroAtivo;
-      }
-      if (res && Array.isArray(res.marcas)) {
-        const limposIdb = deduplicarEventos(res.marcas.filter(ehMarcaValida));
-        // Se já existirem marcas em memória (ex: adicionadas antes do IDB terminar), fundir sem duplicar
-        if (eventos.length > 0 && limposIdb.length > 0) {
-          eventos = deduplicarEventos([...eventos, ...limposIdb]);
-        } else if (limposIdb.length > 0 || eventos.length === 0) {
-          eventos = limposIdb;
-        }
-      }
-      renderizarTudo();
-      if (typeof window.sincronizarMarcasPersistentesNoGps === 'function' && eventos.length > 0) {
-        window.sincronizarMarcasPersistentesNoGps(eventos, false);
-      }
-    } catch (_) {}
   }
 
   function atualizarRotuloFicheiro() {
@@ -558,18 +527,18 @@
     const inpNome = document.getElementById('opcoesPontoNome');
     const inpLat = document.getElementById('opcoesPontoLat');
     const inpLon = document.getElementById('opcoesPontoLon');
-    const inpProf = document.getElementById('opcoesPontoProfundidade');
-    const selFundo = document.getElementById('opcoesPontoFundo');
     const inpNota = document.getElementById('opcoesPontoNota');
     const selIcone = document.getElementById('opcoesPontoIcone');
     const inpCor = document.getElementById('opcoesPontoCor');
+    const inpProf = document.getElementById('opcoesPontoProfundidade');
+    const selFundo = document.getElementById('opcoesPontoFundo');
 
     if (inpNome) inpNome.value = ev.nome || '';
     if (inpLat) inpLat.value = Number.isFinite(lat) ? formatarCoordGrausMin(lat, true) : '';
     if (inpLon) inpLon.value = Number.isFinite(lon) ? formatarCoordGrausMin(lon, false) : '';
+    if (inpNota) inpNota.value = ev.nota || ev.desc || '';
     if (inpProf) inpProf.value = (ev.profundidade !== undefined && ev.profundidade !== null && ev.profundidade !== '') ? String(ev.profundidade) : '';
     if (selFundo) selFundo.value = ev.tipoFundo || '';
-    if (inpNota) inpNota.value = ev.nota || ev.desc || '';
 
     const tipoChave = TIPOS_MARCA[ev.tipo] ? ev.tipo : 'geral';
     const info = TIPOS_MARCA[tipoChave];
@@ -652,11 +621,11 @@
     const inpNome = document.getElementById('opcoesPontoNome');
     const inpLat = document.getElementById('opcoesPontoLat');
     const inpLon = document.getElementById('opcoesPontoLon');
-    const inpProf = document.getElementById('opcoesPontoProfundidade');
-    const selFundo = document.getElementById('opcoesPontoFundo');
     const inpNota = document.getElementById('opcoesPontoNota');
     const selIcone = document.getElementById('opcoesPontoIcone');
     const inpCor = document.getElementById('opcoesPontoCor');
+    const inpProf = document.getElementById('opcoesPontoProfundidade');
+    const selFundo = document.getElementById('opcoesPontoFundo');
 
     const novoNome = inpNome ? inpNome.value.trim() : '';
     if (!novoNome) {
@@ -675,12 +644,13 @@
     const latAntiga = ev.lat;
     const lonAntiga = ev.lon;
     const nomeAntigo = ev.nome;
-    const novaProf = inpProf && inpProf.value.trim() !== '' ? inpProf.value.trim() : '';
-    const novoFundo = selFundo ? selFundo.value : '';
     const novaNota = inpNota ? inpNota.value.trim() : '';
     const info = TIPOS_MARCA[tipoOpcoesSelecionado] || TIPOS_MARCA.geral;
     const novoIcone = (selIcone && selIcone.value) ? selIcone.value : info.icone;
     const novaCor = (inpCor && inpCor.value) ? inpCor.value : info.cor;
+
+    const novaProf = inpProf && inpProf.value.trim() !== '' ? inpProf.value.trim() : '';
+    const novoFundo = selFundo ? selFundo.value : '';
 
     ev.nome = novoNome;
     ev.lat = Number(novaLat.toFixed(7));
@@ -733,26 +703,13 @@
     notificarPonto(`🗑️ Ponto apagado: ${ev ? ev.nome : 'Marca'}`);
   };
 
-  window.recarregarPastaEventosLocal = async function recarregarPastaEventosLocal() {
+  window.recarregarPastaEventosLocal = function recarregarPastaEventosLocal() {
     eventos = carregarLocal();
     window.fecharOpcoesPonto();
     renderizarTudo();
-    if (window.LmgvCore && typeof window.LmgvCore.carregarMarcasPersistentes === 'function') {
-      try {
-        const res = await window.LmgvCore.carregarMarcasPersistentes();
-        if (res && res.ficheiroAtivo) ficheiroAtivo = res.ficheiroAtivo;
-        if (res && Array.isArray(res.marcas)) {
-          eventos = deduplicarEventos(res.marcas.filter(ehMarcaValida));
-        }
-        renderizarTudo();
-      } catch (_) {}
-    }
   };
 
   function adicionarEvento(lat, lon) {
-    if (window.LmgvCore && typeof window.LmgvCore.podeCriarMarca === 'function' && !window.LmgvCore.podeCriarMarca()) {
-      return;
-    }
     const info = TIPOS_MARCA[tipoSelecionado] || TIPOS_MARCA.geral;
     const inputNome = document.getElementById('pastaEventoNome');
     const inputProf = document.getElementById('pastaEventoProfundidade');
@@ -842,9 +799,6 @@
   };
 
   window.abrirModalNovaMarca = function abrirModalNovaMarca(lat, lon, nomeSugerido, origemTxt) {
-    if (window.LmgvCore && typeof window.LmgvCore.podeCriarMarca === 'function' && !window.LmgvCore.podeCriarMarca()) {
-      return;
-    }
     const modal = document.getElementById('novaMarcaModal');
     if (!modal) return;
     const inpNome = document.getElementById('novaMarcaNome');
@@ -876,9 +830,6 @@
   };
 
   window.confirmarNovaMarca = function confirmarNovaMarca() {
-    if (window.LmgvCore && typeof window.LmgvCore.podeCriarMarca === 'function' && !window.LmgvCore.podeCriarMarca()) {
-      return;
-    }
     const inpNome = document.getElementById('novaMarcaNome');
     const inpLat = document.getElementById('novaMarcaLat');
     const inpLon = document.getElementById('novaMarcaLon');
@@ -965,11 +916,7 @@
     for (const ev of listaUnificada) {
       const info = TIPOS_MARCA[ev.tipo] || TIPOS_MARCA.geral;
       const sym = ev.sym || ev.simbolo || info.nome;
-      const extras = [];
-      if (ev.profundidade) extras.push(`Prof: ${ev.profundidade}m`);
-      if (ev.tipoFundo) extras.push(`Fundo: ${ev.tipoFundo}`);
-      const baseDesc = ev.nota || ev.desc || info.nome;
-      const desc = extras.length > 0 ? `${baseDesc} | ${extras.join(' | ')}` : baseDesc;
+      const desc = ev.nota || ev.desc || info.nome;
       linhas.push(`  <wpt lat="${ev.lat.toFixed(6)}" lon="${ev.lon.toFixed(6)}">`);
       if (ev.ele !== null && ev.ele !== undefined && Number.isFinite(Number(ev.ele))) {
         linhas.push(`    <ele>${Number(ev.ele)}</ele>`);
@@ -986,21 +933,19 @@
   }
 
   window.integrarGpxNaPastaEventos = function integrarGpxNaPastaEventos(waypoints, nomeFicheiro) {
-    let alterouFicheiro = false;
     if (nomeFicheiro && String(nomeFicheiro).trim()) {
       const limpo = String(nomeFicheiro).trim();
-      ficheiroAtivo = limpo;
+      ficheiroAtivo = limpo.toLowerCase().endsWith('.gpx') ? limpo : `${limpo}.gpx`;
       fileHandle = null;
-      alterouFicheiro = true;
     }
 
-    const novosEventos = [];
+    let alterouManuais = false;
     if (Array.isArray(waypoints) && waypoints.length > 0) {
       const chavesExistentes = new Set(eventos.map(chaveUnicaCoord).filter(Boolean));
 
-      for (let i = 0; i < waypoints.length; i++) {
+      for (let i = waypoints.length - 1; i >= 0; i--) {
         const w = waypoints[i];
-        if (!w) continue;
+        if (!ehPontoManual(w)) continue;
         const lat = Number(w.lat);
         const lon = Number(w.lon);
         if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
@@ -1008,36 +953,31 @@
         if (!chave || chavesExistentes.has(chave)) continue;
         chavesExistentes.add(chave);
 
-        const ehManual = ehPontoManual(w);
         const nome = String(w.nome || 'Ponto GPX').trim();
-        const tipo = TIPOS_MARCA[w.tipo] ? w.tipo : normalizarTipoCategoria(w.tipo, w.sym, w.desc);
-        const info = TIPOS_MARCA[tipo] || TIPOS_MARCA.geral;
-        novosEventos.push({
+        eventos.unshift({
           id: w.id || `gpx-${Date.now()}-${i}`,
           nome,
-          tipo,
-          simbolo: w.simbolo || (w.sym && w.sym !== 'Waypoint' && Array.from(String(w.sym)).length <= 3 ? w.sym : info.icone),
-          cor: w.cor || info.cor,
+          tipo: normalizarTipoCategoria(w.tipo, w.sym, w.desc),
           lat: Number(lat.toFixed(6)),
           lon: Number(lon.toFixed(6)),
           ele: w.ele ?? null,
           sym: w.sym || '',
-          profundidade: w.profundidade || '',
-          tipoFundo: w.tipoFundo || '',
           nota: w.desc ? String(w.desc).trim() : (w.nota ? String(w.nota).trim() : ''),
-          manual: ehManual,
+          manual: true,
           criadoEmTs: Number(w.criadoEmTs) || Date.now(),
           criado_em: w.criado_em || new Date().toISOString().slice(0, 19).replace('T', ' '),
-          origem: w.origem || (ehManual ? 'Manual' : (ficheiroAtivo || DEFAULT_GPX_NAME)),
+          origem: 'Manual',
         });
+        alterouManuais = true;
       }
     }
 
-    if (novosEventos.length > 0) {
-      eventos = novosEventos.concat(eventos);
+    if (alterouManuais) {
       guardarLocal();
-    } else if (alterouFicheiro) {
-      guardarLocal();
+    } else {
+      try {
+        localStorage.setItem(FILE_KEY, ficheiroAtivo || DEFAULT_GPX_NAME);
+      } catch (_) {}
     }
     renderizarTudo();
   };
@@ -1161,7 +1101,6 @@
         lon: novo.lon,
         desc: novo.nota,
         sym: novo.simbolo,
-        cor: novo.cor,
         tipo: novo.tipo,
         origem: 'Manual',
         manual: true,
@@ -1280,11 +1219,24 @@
   const SYNC_WIFI_URL_KEY = 'gps_lmgv_sync_wifi_url_v1';
 
   function obterUrlSyncWifiPadrao() {
+    const orig = String(window.location.origin || '').replace(/\/+$/, '');
+    const ehTunnelOuLocal =
+      /^https?:\/\/(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.|127\.0\.0\.1|localhost)/i.test(orig) ||
+      /^https:\/\/[-a-z0-9.]+\.trycloudflare\.com$/i.test(orig);
     try {
       const guardada = localStorage.getItem(SYNC_WIFI_URL_KEY);
-      if (guardada && guardada.trim()) return guardada.trim().replace(/\/+$/, '');
+      if (guardada && guardada.trim()) {
+        const limpa = guardada.trim().replace(/\/+$/, '');
+        // Evitar Mixed Content se a página estiver em HTTPS (ex: Tunnel) e a URL guardada for HTTP LAN
+        if (!(window.location.protocol === 'https:' && /^http:\/\//i.test(limpa) && ehTunnelOuLocal)) {
+          return limpa;
+        }
+      }
     } catch (_) {}
-    return String(window.location.origin || '').replace(/\/+$/, '');
+    if (ehTunnelOuLocal) {
+      return orig;
+    }
+    return 'http://192.168.1.195:8100';
   }
 
   function atualizarStatusSyncWifi(texto, tipo = 'info') {
@@ -1326,6 +1278,99 @@
   window.fecharPainelSyncWifi = function fecharPainelSyncWifi() {
     const modal = document.getElementById('syncWifiModal');
     if (modal) modal.style.display = 'none';
+  };
+
+  function atualizarBotoesModoQr(modo) {
+    const btnTunnel = document.getElementById('btnQrModoTunnel');
+    const btnLocal = document.getElementById('btnQrModoLocal');
+    if (btnTunnel) {
+      const ativo = modo !== 'local';
+      btnTunnel.style.background = ativo ? '#0f766e' : '#1e293b';
+      btnTunnel.style.borderColor = ativo ? '#2dd4bf' : '#475569';
+      btnTunnel.style.color = ativo ? '#fff' : '#cbd5e1';
+    }
+    if (btnLocal) {
+      const ativo = modo === 'local';
+      btnLocal.style.background = ativo ? '#0284c7' : '#1e293b';
+      btnLocal.style.borderColor = ativo ? '#38bdf8' : '#475569';
+      btnLocal.style.color = ativo ? '#fff' : '#cbd5e1';
+    }
+  }
+
+  window.selecionarModoQrTelemovel = function selecionarModoQrTelemovel(modo) {
+    const imgQr = document.getElementById('imgQrCodeTelemovel');
+    const modoNorm = modo === 'local' ? 'local' : 'tunnel';
+    atualizarBotoesModoQr(modoNorm);
+    if (imgQr) {
+      imgQr.src = `/api/qrcode?modo=${modoNorm}&t=${Date.now()}`;
+      imgQr.onerror = () => {
+        imgQr.onerror = null;
+        imgQr.src = `static/qrcode_publico.png?t=${Date.now()}`;
+      };
+    }
+  };
+
+  window.abrirPainelLigarTelemovel = async function abrirPainelLigarTelemovel() {
+    const modal = document.getElementById('ligarTelemovelModal');
+    const inpTunnel = document.getElementById('inputLinkTunnelTelemovel');
+    const inpLocal = document.getElementById('inputLinkWifiLocal');
+    const statusEl = document.getElementById('ligarTelemovelStatus');
+    if (!modal) return;
+    modal.style.display = 'flex';
+    window.selecionarModoQrTelemovel('tunnel');
+
+    try {
+      const resp = await fetchComTimeout('/api/rede', { method: 'GET' }, 7000);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const dados = await resp.json();
+      const urlLocal = dados.url_local || `http://${dados.ip_principal || '192.168.1.195'}:${dados.porta || 8100}/`;
+      if (inpLocal) inpLocal.value = urlLocal;
+      if (dados.tunnel_ativo && dados.url_tunnel) {
+        if (inpTunnel) inpTunnel.value = dados.url_tunnel;
+        window.selecionarModoQrTelemovel('tunnel');
+        if (statusEl) {
+          statusEl.textContent = '✅ Servidor do PC e Tunnel HTTPS ativos. Aponta a câmara do telemóvel para o QR Code.';
+          statusEl.style.color = '#a7f3d0';
+        }
+      } else {
+        if (inpTunnel) inpTunnel.value = 'Tunnel indisponível (a usar Wi-Fi Local)';
+        window.selecionarModoQrTelemovel('local');
+        if (statusEl) {
+          statusEl.textContent = '📶 Sem tunnel HTTPS de momento — a mostrar o QR Code Wi-Fi Local para ligar em casa.';
+          statusEl.style.color = '#fde68a';
+        }
+      }
+    } catch (_) {
+      const orig = String(window.location.origin || '');
+      if (inpTunnel) inpTunnel.value = orig;
+      if (inpLocal) inpLocal.value = obterUrlSyncWifiPadrao();
+      window.selecionarModoQrTelemovel('local');
+      if (statusEl) {
+        statusEl.textContent = 'ℹ️ A mostrar o QR Code guardado. Em casa, usa o QR Wi-Fi Local.';
+        statusEl.style.color = '#fde68a';
+      }
+    }
+  };
+
+  window.fecharPainelLigarTelemovel = function fecharPainelLigarTelemovel() {
+    const modal = document.getElementById('ligarTelemovelModal');
+    if (modal) modal.style.display = 'none';
+  };
+
+  window.copiarLinkTelemovel = async function copiarLinkTelemovel(tipo) {
+    const inp = document.getElementById(tipo === 'local' ? 'inputLinkWifiLocal' : 'inputLinkTunnelTelemovel');
+    const valor = inp ? inp.value.trim() : '';
+    if (!valor) return;
+    try {
+      await navigator.clipboard.writeText(valor);
+      notificarPonto('📋 Link copiado!');
+    } catch (_) {
+      if (inp) {
+        inp.select();
+        document.execCommand('copy');
+        notificarPonto('📋 Link copiado!');
+      }
+    }
   };
 
   function recolherMarcasParaSyncWifi() {
@@ -1370,10 +1415,70 @@
     }
   }
 
+  const DIARIO_STORAGE_KEY = 'gps_lmgv_diario_pesca_v1';
+
+  function lerDiarioLocalStorage() {
+    try {
+      const bruto = localStorage.getItem(DIARIO_STORAGE_KEY);
+      if (!bruto) return [];
+      const parsed = JSON.parse(bruto);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function integrarDiarioServidor(recebidos) {
+    if (!Array.isArray(recebidos) || recebidos.length === 0) return { novas: 0, atualizadas: 0 };
+    const atuais = lerDiarioLocalStorage();
+    const porId = new Map();
+    for (const r of atuais) {
+      if (r && r.id !== undefined && r.id !== null) porId.set(String(r.id), r);
+    }
+
+    let novas = 0;
+    let atualizadas = 0;
+    let alterou = false;
+
+    for (const r of recebidos) {
+      if (!r || r.id === undefined || r.id === null) continue;
+      const rid = String(r.id);
+      const existente = porId.get(rid);
+      if (!existente) {
+        porId.set(rid, r);
+        novas += 1;
+        alterou = true;
+      } else {
+        const tsNovo = Date.parse(r.atualizadoEm || '') || 0;
+        const tsAnt = Date.parse(existente.atualizadoEm || '') || 0;
+        if (tsNovo > tsAnt) {
+          porId.set(rid, r);
+          atualizadas += 1;
+          alterou = true;
+        }
+      }
+    }
+
+    if (alterou) {
+      const unificados = Array.from(porId.values()).sort((a, b) =>
+        `${b.data || ''} ${b.hora || ''}`.localeCompare(`${a.data || ''} ${a.hora || ''}`)
+      );
+      try {
+        localStorage.setItem(DIARIO_STORAGE_KEY, JSON.stringify(unificados));
+        if (window.DiarioPesca && typeof window.DiarioPesca.recarregarLocal === 'function') {
+          window.DiarioPesca.recarregarLocal();
+        }
+      } catch (_) {}
+    }
+
+    return { novas, atualizadas };
+  }
+
   window.enviarMarcasWifi = async function enviarMarcasWifi() {
     const baseUrl = window.guardarUrlSyncWifi();
     const marcas = recolherMarcasParaSyncWifi();
-    atualizarStatusSyncWifi(`⏳ A enviar ${marcas.length} marca(s) para ${baseUrl}...`);
+    const registosDiario = lerDiarioLocalStorage();
+    atualizarStatusSyncWifi(`⏳ A enviar ${marcas.length} marca(s) e ${registosDiario.length} registo(s) do diário para ${baseUrl}...`);
     try {
       const resp = await fetchComTimeout(`${baseUrl}/api/marcas`, {
         method: 'POST',
@@ -1382,77 +1487,149 @@
       });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const dados = await resp.json();
-      const msg = `✅ Enviadas ${marcas.length} marca(s) para o PC (${dados.total ?? marcas.length} guardadas no servidor).`;
+
+      let totalDiario = registosDiario.length;
+      try {
+        const respDiario = await fetchComTimeout(`${baseUrl}/api/diario`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ registos: registosDiario }),
+        });
+        if (respDiario.ok) {
+          const dadosDiario = await respDiario.json();
+          totalDiario = dadosDiario.total ?? totalDiario;
+        }
+      } catch (_) {}
+
+      const msg = `✅ Enviadas ${marcas.length} marca(s) (${dados.total ?? marcas.length} no PC) e ${totalDiario} registo(s) do diário.`;
       atualizarStatusSyncWifi(msg, 'ok');
-      notificarPonto('⬆️ Marcas enviadas para o PC!');
+      notificarPonto('⬆️ Marcas e Diário enviados para o PC!');
     } catch (_) {
       const msg = '📡 Sem ligação ao PC (Wi-Fi de casa). No mar, as tuas marcas continuam guardadas offline neste aparelho.';
       atualizarStatusSyncWifi(msg, 'aviso');
       notificarPonto('📡 Sem ligação ao Wi-Fi de casa.');
     }
   };
+
+  function integrarMarcasServidor(recebidas) {
+    let novas = 0;
+    let atualizadas = 0;
+    for (const m of recebidas) {
+      if (!m || m.id === undefined || m.id === null) continue;
+      const lat = Number(m.lat);
+      const lon = Number(m.lon);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+      const idStr = String(m.id);
+      const idx = eventos.findIndex((e) => String(e.id) === idStr);
+      const tipo = TIPOS_MARCA[m.tipo] ? m.tipo : normalizarTipoCategoria(m.tipo, m.sym, m.nota || m.desc);
+      const info = TIPOS_MARCA[tipo] || TIPOS_MARCA.geral;
+      const registo = {
+        ...m,
+        id: idStr,
+        nome: String(m.nome || 'Marca').trim(),
+        tipo,
+        simbolo: m.simbolo || (m.sym && Array.from(String(m.sym)).length <= 3 ? m.sym : info.icone),
+        cor: m.cor || info.cor,
+        lat: Number(lat.toFixed(7)),
+        lon: Number(lon.toFixed(7)),
+        nota: m.nota !== undefined ? m.nota : (m.desc || ''),
+        manual: true,
+        origem: 'Manual',
+      };
+      if (idx >= 0) {
+        eventos[idx] = registo;
+        atualizadas += 1;
+      } else {
+        eventos.unshift(registo);
+        novas += 1;
+      }
+    }
+
+    guardarLocal();
+    renderizarTudo();
+    if (typeof window.sincronizarMarcasRecebidasGps === 'function') {
+      window.sincronizarMarcasRecebidasGps(recebidas);
+    }
+    return { novas, atualizadas };
+  }
 
   window.receberMarcasWifi = async function receberMarcasWifi() {
     const baseUrl = window.guardarUrlSyncWifi();
-    atualizarStatusSyncWifi(`⏳ A receber marcas de ${baseUrl}...`);
+    atualizarStatusSyncWifi(`⏳ A receber marcas e diário de ${baseUrl}...`);
     try {
-      const resp = await fetchComTimeout(`${baseUrl}/api/marcas`, { method: 'GET' });
+      const resp = await fetchComTimeout(`${baseUrl}/api/marcas`, { method: 'GET', cache: 'no-store' });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const dados = await resp.json();
       const recebidas = Array.isArray(dados.marcas) ? dados.marcas : [];
-      if (recebidas.length === 0) {
-        atualizarStatusSyncWifi('ℹ️ O servidor do PC ainda não tem marcas guardadas.', 'info');
+
+      let resMarcas = { novas: 0, atualizadas: 0 };
+      if (recebidas.length > 0) {
+        resMarcas = integrarMarcasServidor(recebidas);
+      }
+
+      let totalDiario = 0;
+      let resDiario = { novas: 0, atualizadas: 0 };
+      try {
+        const respDiario = await fetchComTimeout(`${baseUrl}/api/diario`, { method: 'GET', cache: 'no-store' });
+        if (respDiario.ok) {
+          const dadosDiario = await respDiario.json();
+          const registosDiario = Array.isArray(dadosDiario.registos) ? dadosDiario.registos : [];
+          totalDiario = registosDiario.length;
+          if (registosDiario.length > 0) {
+            resDiario = integrarDiarioServidor(registosDiario);
+          }
+        }
+      } catch (_) {}
+
+      if (recebidas.length === 0 && totalDiario === 0) {
+        atualizarStatusSyncWifi('ℹ️ O servidor do PC ainda não tem marcas nem registos do diário guardados.', 'info');
         return;
       }
 
-      let novas = 0;
-      let atualizadas = 0;
-      for (const m of recebidas) {
-        if (!m || m.id === undefined || m.id === null) continue;
-        const lat = Number(m.lat);
-        const lon = Number(m.lon);
-        if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
-        const idStr = String(m.id);
-        const idx = eventos.findIndex((e) => String(e.id) === idStr);
-        const tipo = TIPOS_MARCA[m.tipo] ? m.tipo : normalizarTipoCategoria(m.tipo, m.sym, m.nota || m.desc);
-        const info = TIPOS_MARCA[tipo] || TIPOS_MARCA.geral;
-        const registo = {
-          ...m,
-          id: idStr,
-          nome: String(m.nome || 'Marca').trim(),
-          tipo,
-          simbolo: m.simbolo || (m.sym && Array.from(String(m.sym)).length <= 3 ? m.sym : info.icone),
-          cor: m.cor || info.cor,
-          lat: Number(lat.toFixed(7)),
-          lon: Number(lon.toFixed(7)),
-          nota: m.nota !== undefined ? m.nota : (m.desc || ''),
-          manual: true,
-          origem: 'Manual',
-        };
-        if (idx >= 0) {
-          eventos[idx] = registo;
-          atualizadas += 1;
-        } else {
-          eventos.unshift(registo);
-          novas += 1;
-        }
-      }
-
-      guardarLocal();
-      renderizarTudo();
-      if (typeof window.sincronizarMarcasRecebidasGps === 'function') {
-        window.sincronizarMarcasRecebidasGps(recebidas);
-      }
       const dataStr = dados.ultima_atualizacao ? ` (${dados.ultima_atualizacao})` : '';
-      const msg = `✅ Recebidas ${recebidas.length} marca(s) do PC: ${novas} nova(s), ${atualizadas} atualizada(s)${dataStr}.`;
+      const msg = `✅ Recebidas ${recebidas.length} marca(s) (${resMarcas.novas} nova(s)) e ${totalDiario} registo(s) do diário (${resDiario.novas} novo(s))${dataStr}.`;
       atualizarStatusSyncWifi(msg, 'ok');
-      notificarPonto(`⬇️ ${recebidas.length} marca(s) sincronizadas!`);
+      notificarPonto(`⬇️ ${recebidas.length} marca(s) e ${totalDiario} registo(s) sincronizados!`);
     } catch (_) {
       const msg = '📡 Sem ligação ao PC (Wi-Fi de casa). No mar, as tuas marcas continuam guardadas offline neste aparelho.';
       atualizarStatusSyncWifi(msg, 'aviso');
       notificarPonto('📡 Sem ligação ao Wi-Fi de casa.');
     }
   };
+
+  async function sincronizarMarcasServidorAoArrancar() {
+    const orig = String(window.location.origin || '');
+    const ehServidorLocalOuTunnel =
+      /^https?:\/\/(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.|127\.0\.0\.1|localhost)/i.test(orig) ||
+      /^https:\/\/[-a-z0-9.]+\.trycloudflare\.com$/i.test(orig);
+    if (!ehServidorLocalOuTunnel) return;
+
+    try {
+      const resp = await fetchComTimeout('/api/marcas', { method: 'GET', cache: 'no-store' }, 4000);
+      if (resp.ok) {
+        const dados = await resp.json();
+        const recebidas = Array.isArray(dados.marcas) ? dados.marcas : [];
+        if (recebidas.length > 0) {
+          integrarMarcasServidor(recebidas);
+        }
+      }
+    } catch (_) {
+      // Silencioso em modo offline
+    }
+
+    try {
+      const respDiario = await fetchComTimeout('/api/diario', { method: 'GET', cache: 'no-store' }, 4000);
+      if (respDiario.ok) {
+        const dadosDiario = await respDiario.json();
+        const registosDiario = Array.isArray(dadosDiario.registos) ? dadosDiario.registos : [];
+        if (registosDiario.length > 0) {
+          integrarDiarioServidor(registosDiario);
+        }
+      }
+    } catch (_) {
+      // Silencioso em modo offline
+    }
+  }
 
   function ligarAoMapaQuandoPronto(tentativas = 0) {
     const m = obterMapa();
@@ -1468,6 +1645,7 @@
       window.alternarModoCliqueEvento(false);
     });
     renderizarTudo();
+    sincronizarMarcasServidorAoArrancar();
   }
 
   function inicializar() {
@@ -1475,7 +1653,6 @@
     window.selecionarTipoMarcaEvento('geral');
     atualizarRotuloFicheiro();
     ligarAoMapaQuandoPronto();
-    carregarPersistenteAsync();
   }
 
   if (document.readyState === 'loading') {

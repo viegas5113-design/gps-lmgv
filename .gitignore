@@ -1,3 +1,4 @@
 .venv/
 __pycache__/
 *.log
+dados/Carta_Algarve.mbtiles

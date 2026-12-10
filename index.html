@@ -20,173 +20,56 @@
   <link rel="stylesheet" href="static/vendor/MarkerCluster.Default.css">
   
   <!-- Estilos Customizados do GPS Móvel -->
-  <link rel="stylesheet" href="static/gps.css?v=18">
+  <link rel="stylesheet" href="static/gps.css?v=45">
 </head>
 <body>
   <div id="app-container">
     <!-- MAPA LEAFLET -->
     <div id="mapa"></div>
 
-    <!-- INDICADOR DE ESCALA CARTOGRÁFICA (ESTILO MAXSEA / OPENCPN) -->
-    <div id="escalaCartograficaBox" class="escala-cartografica-box">
-      <button type="button" id="btnEscalaCartografica" class="escala-cartografica-badge" title="Escala cartográfica atual (tocar para escolher escala)">
-        <span class="escala-icone">📏</span>
-        <span id="escalaCartograficaValor">1:-- ---</span>
-      </button>
-      <div id="escalaCartograficaMenu" class="escala-cartografica-menu" style="display:none;">
-        <div class="escala-menu-titulo">Escala da Carta</div>
-        <button type="button" class="escala-opcao-btn" data-escala="5000">1:5 000</button>
-        <button type="button" class="escala-opcao-btn" data-escala="10000">1:10 000</button>
-        <button type="button" class="escala-opcao-btn" data-escala="25000">1:25 000</button>
-        <button type="button" class="escala-opcao-btn" data-escala="50000">1:50 000</button>
-        <button type="button" class="escala-opcao-btn" data-escala="100000">1:100 000</button>
-        <button type="button" class="escala-opcao-btn" data-escala="250000">1:250 000</button>
-      </div>
-    </div>
-
-    <!-- BARRA SUPERIOR TÁTICA -->
-    <header class="top-bar">
-      <div class="top-bar-principal">
-        <div class="top-brand">
-          <img class="top-avatar top-distico-barco" src="static/barco.svg" alt="BARCO" title="BARCO">
-          <div class="top-title">
-            <span>GPS LMGV</span>
-            <span class="top-sub">Cartografia Nacional</span>
-          </div>
-        </div>
-
-        <!-- Badge de Estado do GPS do Telemóvel -->
+    <!-- BARRA COMPACTA DE NAVEGAÇÃO (TOPO) -->
+    <header class="top-bar nav-compact-bar">
+      <div class="compact-status-group">
+        <img class="top-avatar top-distico-barco" src="static/barco.svg" alt="GPS LMGV" title="GPS LMGV">
         <div id="gpsBadge" class="gps-badge a-procurar">
           <div class="gps-dot"></div>
           <span id="gpsBadgeTxt">A iniciar GPS...</span>
         </div>
+      </div>
 
-        <div class="top-bar-direita">
-          <!-- Indicador de Modo GPS LMGV -->
-          <div class="modo-switch" aria-label="Modo de Navegação">
-            <span id="btnModoNautico" class="modo-btn ativo" style="cursor:default;" title="GPS LMGV">⚓ LMGV</span>
-          </div>
+      <!-- Dados Essenciais de Navegação (Velocidade, Rumo, Coordenadas) -->
+      <div class="compact-telemetry" aria-label="Dados essenciais de navegação">
+        <div id="hudCardVelocidade" class="compact-metric" style="cursor:pointer;" title="Toca para alternar Nós / km/h">
+          <span class="compact-lbl">SOG</span>
+          <span class="compact-val"><span id="hudVelocidade">0.0</span> <small id="hudVelUnidade">KTS</small></span>
+        </div>
 
-          <!-- Botão único de recolher/expandir ferramentas do topo -->
-          <button id="btnToggleFerramentasTopo" type="button" class="btn-toggle-ferramentas aberto" aria-expanded="true" aria-controls="painelFerramentasTopo" title="Mostrar ou ocultar ferramentas do topo">
-            ▲ Ocultar
-          </button>
+        <div class="compact-metric">
+          <span class="compact-lbl">COG</span>
+          <span class="compact-val compact-val-cog"><span id="hudRumo">---°</span> <small id="hudRumoCardeal">N</small></span>
+        </div>
+
+        <div id="hudCoordenadas" class="hud-coords compact-coords" title="Toca para alternar formato">
+          <div>--° --.---' N</div>
+          <div>---° --.---' W</div>
+        </div>
+
+        <div class="compact-submeta" aria-hidden="false">
+          <span>±<b id="hudPrecisao">--m</b></span>
+          <span>Alt <b id="hudAltitude">--m</b></span>
+          <span>Sonda <b id="hudBatimetria" style="color:#fbbf24;">-- br</b></span>
         </div>
       </div>
 
-      <!-- Contentor Recolhível de Ferramentas do Topo -->
-      <div id="painelFerramentasTopo" class="painel-ferramentas-topo">
-        <!-- Ações Rápidas de Topo -->
-        <div class="top-actions">
-        <button id="btnLmgvCamadas" type="button" onclick="window.LmgvCore && window.LmgvCore.alternarPainelCamadas()" title="Camadas, Batimetria, Regiões de Portugal e Guardar Zona Offline" style="background:#0c4a6e;color:#e0f2fe;border:1px solid #38bdf8;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">
-          🗺️ Camadas &amp; Offline
-        </button>
-        <button id="lmgvTrialBadge" type="button" onclick="window.LmgvCore && window.LmgvCore.abrirModalLicenca()" title="Estado do período experimental de 30 dias e ativação" style="background:rgba(15,23,42,0.85);color:#7dd3fc;border:1px solid #38bdf8;border-radius:8px;padding:6px 9px;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;">
-          <span id="lmgvTrialBadgeTxt">🎁 30d grátis</span>
-        </button>
-        <button id="btnDarOpiniaoTop" type="button" onclick="window.LmgvCore && window.LmgvCore.abrirModalOpiniao()" title="Enviar sugestões por e-mail ou WhatsApp" style="background:#065f46;color:#ecfdf5;border:1px solid #34d399;border-radius:8px;padding:6px 9px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">
-          💬 Dar Opinião
-        </button>
-        <button id="btnApoiarMbWay" type="button" class="btn-apoiar-mbway" title="Apoiar o projeto via MB WAY">
-          ❤️ Apoiar
-        </button>
-        <div id="gpsNmeaUsbControlo" style="display:inline-flex;align-items:center;gap:4px;background:rgba(15,23,42,0.75);border:1px solid #334155;border-radius:8px;padding:2px 5px;white-space:nowrap;">
-          <button id="btnGpsNmeaUsb" type="button" title="Ligar Antena GPS USB via Web Serial API" style="background:#0369a1;color:#fff;border:1px solid #38bdf8;border-radius:6px;padding:4px 8px;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;">
-            📡 Ligar Antena GPS (USB)
-          </button>
-          <select id="selectBaudNmeaUsb" title="Velocidade da porta série (baud rate)" aria-label="Velocidade da porta série" style="background:#0f172a;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:4px 5px;font-size:11px;font-weight:600;cursor:pointer;">
-            <option value="4800" selected>4800 bps</option>
-            <option value="9600">9600 bps</option>
-          </select>
-          <span id="statusGpsNmeaUsb" style="font-size:11px;font-weight:700;padding:3px 7px;border-radius:6px;border:1px solid #64748b;background:rgba(148,163,184,0.15);color:#cbd5e1;white-space:nowrap;">
-            Desligado
-          </span>
-        </div>
-        <button id="btnPastaEventos" type="button" onclick="alternarPastaEventos()" title="Pasta de Eventos" style="background:#b45309;color:#fff;border:1px solid #fbbf24;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">
-          📂 Pasta de Eventos
-        </button>
-        <button id="btnMeteoPesca" type="button" onclick="window.MeteorologiaMaritima && window.MeteorologiaMaritima.alternarPainel()" title="Semáforo de Segurança, Previsão 3h e Marés de Lagos (Offline-First)" class="btn-top-pill btn-top-meteo">
-          🌤️ Meteo
-        </button>
-        <button id="btnDiarioPesca" type="button" onclick="window.DiarioPesca && window.DiarioPesca.alternarPainel()" title="Diário de Pesca com preenchimento automático de meteo e maré" class="btn-top-pill btn-top-diario">
-          📓 Diário
-        </button>
-        <button id="btnGuiaMontagens" type="button" onclick="window.GuiaMontagens && window.GuiaMontagens.alternarPainel()" title="Guia de Montagens de Pesca de Barco (100% Offline)" class="btn-top-pill btn-top-diario">
-          🎣 Montagens
-        </button>
-        <button id="btnAgentePesca" type="button" onclick="window.AgentePescaUI && window.AgentePescaUI.alternarPainel()" title="Agente IA de Pesca" class="btn-top-pill btn-top-ia">
-          🤖 IA Pesca
-        </button>
-        <button id="btnVista3d" type="button" onclick="alternarVista3d()" class="btn-icon" title="Vista 3D Aorus">
-          3D
-        </button>
-        <button id="wakeLockBadge" class="btn-icon" title="Ecrã Ativo" style="display:none;color:#fbbf24;">
-          💡
-        </button>
-        <button id="btnModoNoturno" class="btn-icon" title="Modo Noturno Tático">
-          🌙
-        </button>
-        <button id="btnFullscreen" class="btn-icon" title="Ecrã Completo">
-          ⛶
-        </button>
-        <button id="btnAbrirDefinicoes" class="btn-icon" title="Definições">
-          ⚙️
-        </button>
-        </div>
-      </div>
+      <!-- Botão Principal de Menu -->
+      <button id="btnMenuPrincipal" type="button" class="btn-menu-principal" onclick="alternarMenuPrincipal()" aria-expanded="false" aria-controls="menuLateral" title="Abrir Menu de Ferramentas e Controlos">
+        <span class="menu-icon">☰</span>
+        <span class="menu-txt">Menu</span>
+      </button>
     </header>
 
-    <!-- TELEMETRIA HUD FLUTUANTE -->
+    <!-- BANNER DE NAVEGAÇÃO ATIVA (GO-TO WAYPOINT) -->
     <div class="hud-container">
-      <!-- Cartão Principal de Instrumentos (3 Blocos Equilibrados) -->
-      <div class="hud-card">
-        <div class="hud-grid">
-          <!-- Bloco 1: Velocidade (KTS) e Rumo (° M) -->
-          <div class="hud-bloco hud-bloco-nav">
-            <div id="hudCardVelocidade" class="hud-item" style="cursor:pointer;" title="Toca para alternar Nós / km/h">
-              <span class="hud-label">SOG (VELOCIDADE)</span>
-              <div class="hud-valor-destaque">
-                <span id="hudVelocidade">0.0</span>
-                <span id="hudVelUnidade" class="hud-unidade">KTS</span>
-              </div>
-            </div>
-            <div class="hud-item">
-              <span class="hud-label">COG (RUMO ° M)</span>
-              <div class="hud-valor-destaque" style="color:#ffdd00;">
-                <span id="hudRumo">---°</span>
-                <span id="hudRumoCardeal" class="hud-unidade">N</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Bloco 2 (Destaque Central): Latitude e Longitude completas (DDM) -->
-          <div class="hud-bloco hud-bloco-coords">
-            <span class="hud-label">POSIÇÃO GPS (GRAUS E MINUTOS DECIMAIS)</span>
-            <div id="hudCoordenadas" class="hud-coords" title="Toca para alternar formato">
-              <div>--° --.---' N</div>
-              <div>---° --.---' W</div>
-            </div>
-          </div>
-
-          <!-- Bloco 3: Precisão, Altitude e Sonda -->
-          <div class="hud-bloco hud-bloco-sonda">
-            <div class="hud-extra-item">
-              <span class="hud-label">PRECISÃO</span>
-              <b id="hudPrecisao">±--m</b>
-            </div>
-            <div class="hud-extra-item">
-              <span class="hud-label">ALTITUDE</span>
-              <b id="hudAltitude">--m</b>
-            </div>
-            <div class="hud-extra-item">
-              <span class="hud-label">SONDA</span>
-              <b id="hudBatimetria" style="color:#fbbf24;">-- braças</b>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Banner de Navegação Ativa (Go-To Waypoint) -->
       <div id="navBanner" class="nav-banner">
         <div class="nav-header">
           <span id="navTargetNome" class="nav-target">⚓ Waypoint Selecionado</span>
@@ -217,39 +100,204 @@
       </div>
     </div>
 
-    <!-- BARRA DE AÇÃO INFERIOR DOCK -->
-    <nav class="bottom-dock">
-      <button id="btnSeguirGps" class="dock-btn ativo">
-        <span class="dock-icon">🎯</span>
-        <span>Seguir</span>
+    <!-- BOTÕES RÁPIDOS NO ECRÃ PRINCIPAL (CENTRAR E MARCAR POSIÇÃO) -->
+    <div class="quick-actions-fab" aria-label="Ações rápidas de navegação">
+      <button id="btnSeguirGps" type="button" class="quick-fab-btn ativo" title="Centrar e seguir o barco no mapa">
+        <span class="quick-fab-icon">🎯</span>
+        <span class="quick-fab-lbl">Centrar</span>
       </button>
+      <button id="btnMarcarPonto" type="button" class="quick-fab-btn quick-fab-marcar" title="Marcar posição atual">
+        <span class="quick-fab-icon">📍</span>
+        <span class="quick-fab-lbl">Marcar</span>
+      </button>
+    </div>
 
-      <button id="btnMobEmergencia" type="button" class="dock-btn dock-btn-mob" onclick="window.marcarMobImediato && window.marcarMobImediato()" title="Emergência MOB (1 toque — grava imediatamente nas coordenadas atuais)">
-        <span class="dock-icon">🆘</span>
-        <span>MOB</span>
-      </button>
+    <!-- GAVETA LATERAL DO MENU PRINCIPAL -->
+    <div id="menuLateralOverlay" class="menu-lateral-overlay" onclick="if(event.target===this) fecharMenuPrincipal()" aria-hidden="true">
+      <aside id="menuLateral" class="menu-lateral" role="dialog" aria-modal="true" aria-label="Menu Principal">
+        <div class="menu-lateral-header">
+          <div class="menu-lateral-brand">
+            <img class="top-avatar top-distico-barco" src="static/barco.svg" alt="GPS LMGV">
+            <div>
+              <div class="menu-lateral-titulo">GPS LMGV</div>
+              <div class="menu-lateral-sub">Cartografia Nacional</div>
+            </div>
+          </div>
+          <button id="btnFecharMenuPrincipal" type="button" class="btn-fechar" onclick="fecharMenuPrincipal()" title="Fechar Menu">✕</button>
+        </div>
 
-      <button id="btnMarcarPonto" class="dock-btn">
-        <span class="dock-icon">📍</span>
-        <span>Marcar MOB</span>
-      </button>
+        <div class="menu-lateral-body">
+          <!-- Categoria: Navegação & Waypoints -->
+          <section class="menu-cat">
+            <button type="button" class="menu-cat-toggle" aria-expanded="false" onclick="alternarCategoriaMenu(this)">
+              <span class="menu-cat-titulo-txt">🧭 Navegação &amp; Waypoints</span>
+              <span class="menu-cat-seta" aria-hidden="true">▸</span>
+            </button>
+            <div class="menu-cat-conteudo">
+              <div class="menu-grid">
+                <button id="btnAbrirWaypoints" type="button" class="menu-item-btn" onclick="fecharMenuPrincipal()">
+                  <span class="menu-item-ico">📋</span>
+                  <span class="menu-item-lbl">Waypoints</span>
+                  <span id="badgeCountWaypoints" class="menu-badge-count">0</span>
+                </button>
+                <button id="btnAbrirImportar" type="button" class="menu-item-btn" onclick="fecharMenuPrincipal()">
+                  <span class="menu-item-ico">📂</span>
+                  <span class="menu-item-lbl">Importar GPX</span>
+                </button>
+                <button id="btnGravarTrilho" type="button" class="menu-item-btn" onclick="fecharMenuPrincipal()">
+                  <span class="menu-item-ico">🔴</span>
+                  <span class="menu-item-lbl">Gravar Rasto</span>
+                </button>
+                <button id="btnMobEmergencia" type="button" class="menu-item-btn menu-item-mob" onclick="fecharMenuPrincipal(); window.marcarMobImediato && window.marcarMobImediato()" title="Emergência MOB (1 toque — grava imediatamente nas coordenadas atuais)">
+                  <span class="menu-item-ico">🆘</span>
+                  <span class="menu-item-lbl">MOB Emergência</span>
+                </button>
+              </div>
+              <div class="modo-switch menu-modo-switch" role="tablist" aria-label="Modo de Navegação">
+                <button id="btnModoAorus" type="button" class="modo-btn" onclick="alternarModoGps('aorus'); fecharMenuPrincipal();" title="Modo GPS Aorus">🧭 Modo Aorus</button>
+                <button id="btnModoNautico" type="button" class="modo-btn ativo" onclick="alternarModoGps('nautico'); fecharMenuPrincipal();" title="Modo GPS Náutico">⚓ Modo Náutico</button>
+              </div>
+            </div>
+          </section>
 
-      <button id="btnGravarTrilho" class="dock-btn">
-        <span class="dock-icon">🔴</span>
-        <span>Gravar Rasto</span>
-      </button>
+          <!-- Categoria: Pesca, Eventos & Meteorologia -->
+          <section class="menu-cat">
+            <button type="button" class="menu-cat-toggle" aria-expanded="false" onclick="alternarCategoriaMenu(this)">
+              <span class="menu-cat-titulo-txt">🎣 Pesca, Eventos &amp; Meteo</span>
+              <span class="menu-cat-seta" aria-hidden="true">▸</span>
+            </button>
+            <div class="menu-cat-conteudo">
+              <div class="menu-grid">
+                <button id="btnPastaEventos" type="button" class="menu-item-btn menu-item-amber" onclick="fecharMenuPrincipal(); alternarPastaEventos()" title="Pasta de Eventos">
+                  <span class="menu-item-ico">📂</span>
+                  <span class="menu-item-lbl">Pasta de Eventos</span>
+                </button>
+                <button id="btnDiarioPesca" type="button" class="menu-item-btn" onclick="fecharMenuPrincipal(); window.DiarioPesca && window.DiarioPesca.alternarPainel()" title="Diário de Pesca com preenchimento automático de meteo e maré">
+                  <span class="menu-item-ico">📓</span>
+                  <span class="menu-item-lbl">Diário de Pesca</span>
+                </button>
+                <button id="btnMeteoPesca" type="button" class="menu-item-btn" onclick="fecharMenuPrincipal(); window.MeteorologiaMaritima && window.MeteorologiaMaritima.alternarPainel()" title="Semáforo de Segurança, Previsão 3h e Marés de Lagos (Offline-First)">
+                  <span class="menu-item-ico">🌤️</span>
+                  <span class="menu-item-lbl">Meteo &amp; Marés</span>
+                </button>
+                <button id="btnGuiaMontagens" type="button" class="menu-item-btn" onclick="fecharMenuPrincipal(); window.GuiaMontagens && window.GuiaMontagens.alternarPainel()" title="Guia de Montagens de Pesca de Barco (100% Offline)">
+                  <span class="menu-item-ico">🎣</span>
+                  <span class="menu-item-lbl">Montagens</span>
+                </button>
+                <button id="btnAgentePesca" type="button" class="menu-item-btn menu-item-ia" onclick="fecharMenuPrincipal(); window.AgentePescaUI && window.AgentePescaUI.alternarPainel()" title="Agente IA de Pesca">
+                  <span class="menu-item-ico">🤖</span>
+                  <span class="menu-item-lbl">IA Pesca</span>
+                </button>
+              </div>
+            </div>
+          </section>
 
-      <button id="btnAbrirImportar" class="dock-btn">
-        <span class="dock-icon">📂</span>
-        <span>Importar GPX</span>
-      </button>
+          <!-- Categoria: Cartas Náuticas & Camadas -->
+          <section class="menu-cat">
+            <button type="button" class="menu-cat-toggle" aria-expanded="false" onclick="alternarCategoriaMenu(this)">
+              <span class="menu-cat-titulo-txt">🗺️ Cartas &amp; Batimetria</span>
+              <span class="menu-cat-seta" aria-hidden="true">▸</span>
+            </button>
+            <div class="menu-cat-conteudo">
+              <div class="menu-grid">
+                <button id="btnLmgvCamadas" type="button" class="menu-item-btn menu-item-cyan" onclick="fecharMenuPrincipal(); window.LmgvCore && window.LmgvCore.alternarPainelCamadas()" title="Camadas, Batimetria, Regiões de Portugal e Guardar Zona Offline">
+                  <span class="menu-item-ico">🗺️</span>
+                  <span class="menu-item-lbl">Batimétricas &amp; Camadas</span>
+                </button>
+                <button id="btnVista3d" type="button" class="menu-item-btn" onclick="alternarVista3d(); fecharMenuPrincipal();" title="Vista 3D Aorus">
+                  <span class="menu-item-ico">🧭</span>
+                  <span class="menu-item-lbl">Vista 3D</span>
+                </button>
+              </div>
+            </div>
+          </section>
 
-      <button id="btnAbrirWaypoints" class="dock-btn" style="position:relative;">
-        <span class="dock-icon">📋</span>
-        <span>Waypoints</span>
-        <span id="badgeCountWaypoints" class="badge-count">0</span>
-      </button>
-    </nav>
+          <!-- Categoria: Antena GPS USB (NMEA) -->
+          <section class="menu-cat">
+            <button type="button" class="menu-cat-toggle" aria-expanded="false" onclick="alternarCategoriaMenu(this)">
+              <span class="menu-cat-titulo-txt">📡 Antena GPS USB</span>
+              <span class="menu-cat-seta" aria-hidden="true">▸</span>
+            </button>
+            <div class="menu-cat-conteudo">
+              <div id="gpsNmeaUsbControlo" class="menu-usb-box">
+                <button id="btnGpsNmeaUsb" type="button" class="menu-usb-btn" onclick="fecharMenuPrincipal()" title="Ligar Antena GPS USB via Web Serial API">
+                  📡 Ligar Antena GPS (USB)
+                </button>
+                <div class="menu-usb-row">
+                  <select id="selectBaudNmeaUsb" title="Velocidade da porta série (baud rate)" aria-label="Velocidade da porta série" class="menu-usb-select">
+                    <option value="4800" selected>4800 bps</option>
+                    <option value="9600">9600 bps</option>
+                  </select>
+                  <span id="statusGpsNmeaUsb" class="menu-usb-status">
+                    Desligado
+                  </span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Categoria: Ligação & Sincronização -->
+          <section class="menu-cat">
+            <button type="button" class="menu-cat-toggle" aria-expanded="false" onclick="alternarCategoriaMenu(this)">
+              <span class="menu-cat-titulo-txt">🔄 Ligação &amp; Sincronização</span>
+              <span class="menu-cat-seta" aria-hidden="true">▸</span>
+            </button>
+            <div class="menu-cat-conteudo">
+              <div class="menu-grid">
+                <button id="btnLigarTelemovel" type="button" class="menu-item-btn menu-item-teal" onclick="fecharMenuPrincipal(); window.abrirPainelLigarTelemovel && window.abrirPainelLigarTelemovel()" title="Ligar Telemóvel ao Computador (QR Code, Link HTTPS e Wi-Fi)">
+                  <span class="menu-item-ico">📱</span>
+                  <span class="menu-item-lbl">Ligar Telemóvel</span>
+                </button>
+                <button id="btnMenuSyncWifi" type="button" class="menu-item-btn menu-item-teal" onclick="fecharMenuPrincipal(); window.abrirPainelSyncWifi && window.abrirPainelSyncWifi()" title="Sincronização Wi-Fi Local (PC ↔ Telemóvel)">
+                  <span class="menu-item-ico">📶</span>
+                  <span class="menu-item-lbl">Sync Wi-Fi</span>
+                </button>
+                <button id="btnMenuSyncGithub" type="button" class="menu-item-btn" onclick="fecharMenuPrincipal(); window.SyncGithubNautico && window.SyncGithubNautico.sincronizarAgora()" title="Sincronizar pontos com GitHub">
+                  <span class="menu-item-ico">☁️</span>
+                  <span class="menu-item-lbl">Sync GitHub</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Categoria: Ferramentas & Definições -->
+          <section class="menu-cat">
+            <button type="button" class="menu-cat-toggle" aria-expanded="false" onclick="alternarCategoriaMenu(this)">
+              <span class="menu-cat-titulo-txt">⚙️ Ferramentas &amp; Definições</span>
+              <span class="menu-cat-seta" aria-hidden="true">▸</span>
+            </button>
+            <div class="menu-cat-conteudo">
+              <div class="menu-grid">
+                <button id="btnModoNoturno" type="button" class="menu-item-btn" onclick="fecharMenuPrincipal()" title="Modo Noturno Tático">
+                  <span class="menu-item-ico">🌙</span>
+                  <span class="menu-item-lbl">Modo Noturno</span>
+                </button>
+                <button id="btnFullscreen" type="button" class="menu-item-btn" onclick="fecharMenuPrincipal()" title="Ecrã Completo">
+                  <span class="menu-item-ico">⛶</span>
+                  <span class="menu-item-lbl">Ecrã Completo</span>
+                </button>
+                <button id="wakeLockBadge" type="button" class="menu-item-btn" onclick="fecharMenuPrincipal()" title="Ecrã Ativo" style="display:none;color:#fbbf24;">
+                  <span class="menu-item-ico">💡</span>
+                  <span class="menu-item-lbl">Ecrã Ativo</span>
+                </button>
+                <button id="btnAbrirDefinicoes" type="button" class="menu-item-btn" onclick="fecharMenuPrincipal()" title="Definições">
+                  <span class="menu-item-ico">⚙️</span>
+                  <span class="menu-item-lbl">Definições</span>
+                </button>
+                <button id="lmgvTrialBadge" type="button" class="menu-item-btn menu-item-cyan" onclick="fecharMenuPrincipal(); window.LmgvCore && window.LmgvCore.abrirModalLicenca()" title="Estado do período experimental de 30 dias e ativação">
+                  <span class="menu-item-ico">🔑</span>
+                  <span id="lmgvTrialBadgeTxt" class="menu-item-lbl">🎁 30d grátis</span>
+                </button>
+                <button id="btnDarOpiniaoTop" type="button" class="menu-item-btn menu-item-teal" onclick="fecharMenuPrincipal(); window.LmgvCore && window.LmgvCore.abrirModalOpiniao()" title="Enviar sugestões por e-mail ou WhatsApp">
+                  <span class="menu-item-ico">💬</span>
+                  <span class="menu-item-lbl">Dar Opinião</span>
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </aside>
+    </div>
 
     <!-- GAVETA DESLIZANTE DE WAYPOINTS -->
     <aside id="drawerWaypoints" class="drawer">
@@ -288,16 +336,16 @@
     <div id="modalImportar" class="modal-overlay">
       <div class="modal-card">
         <div class="modal-header">
-          <span class="modal-title">📂 Importar Marcas (GPX / KML / GeoJSON)</span>
+          <span class="modal-title">📂 Importar GPX Náutico</span>
           <button id="btnFecharModalImportar" class="btn-fechar">✕</button>
         </div>
 
         <!-- Dropzone de Ficheiro do Telemóvel -->
-        <input type="file" id="inputFicheiroGpx" accept=".gpx,.xml,.kml,.geojson,.json" style="display:none;">
+        <input type="file" id="inputFicheiroGpx" accept=".gpx,.xml" style="display:none;">
         <div id="gpxDropzone" class="gpx-dropzone">
           <div class="gpx-dropzone-icon">📁</div>
-          <div class="gpx-dropzone-txt">Escolher Ficheiro GPX, KML ou GeoJSON</div>
-          <div class="gpx-dropzone-sub">Suporta waypoints, marcas de pesca, rotas e rastos (gravados permanentemente)</div>
+          <div class="gpx-dropzone-txt">Escolher Ficheiro GPX do Telemóvel</div>
+          <div class="gpx-dropzone-sub">Suporta waypoints, marcas de pesca, rotas e rastos</div>
         </div>
 
         <!-- Pesqueiros Predefinidos no Servidor -->
@@ -329,27 +377,19 @@
             O HTTPS garante acesso sem restrições ao GPS de alta precisão do smartphone em qualquer navegador moderno (Chrome, Safari, Firefox).
           </div>
 
-          <label for="chkArrancarFerramentasRecolhidasTelemovel" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;background:rgba(15,23,42,0.7);border:1px solid #334155;border-radius:8px;cursor:pointer;">
-            <span style="display:flex;flex-direction:column;gap:2px;">
-              <span style="font-size:12px;font-weight:700;color:#e2e8f0;">🛠️ Arrancar com ferramentas recolhidas no telemóvel</span>
-              <span style="font-size:10.5px;color:#94a3b8;">Inicia o painel de ferramentas fechado em ecrãs móveis (≤ 768px) para libertar o mapa.</span>
-            </span>
-            <input id="chkArrancarFerramentasRecolhidasTelemovel" type="checkbox" style="width:18px;height:18px;accent-color:#38bdf8;flex-shrink:0;cursor:pointer;">
-          </label>
-
           <div style="margin-top:6px;padding:10px;background:rgba(15,23,42,0.7);border:1px solid #334155;border-radius:8px;display:flex;flex-direction:column;gap:6px;">
-            <label for="inputVigilanteAiUrl" style="font-size:12px;font-weight:700;color:#38bdf8;">🤖 Endereço do Servidor IA Local (Opcional):</label>
+            <label for="inputVigilanteAiUrl" style="font-size:12px;font-weight:700;color:#38bdf8;">🤖 Endereço do VigilanteAI (Em Casa / Rede Local):</label>
             <div style="display:flex;gap:6px;">
-              <input id="inputVigilanteAiUrl" type="url" placeholder="http://IP-DO-SERVIDOR:8765" style="flex:1;padding:7px 9px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:12px;">
+              <input id="inputVigilanteAiUrl" type="url" placeholder="http://192.168.1.195:8765" style="flex:1;padding:7px 9px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:12px;">
               <button id="btnGuardarVigilanteAiUrl" type="button" style="padding:7px 10px;border:none;border-radius:6px;background:#0284c7;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">Guardar</button>
             </div>
-            <span style="font-size:11px;color:#94a3b8;">Opcional para rede local. No mar funciona sempre com o Motor Offline.</span>
+            <span style="font-size:11px;color:#94a3b8;">Por defeito usa <code>http://192.168.1.195:8765</code>. No mar passa automaticamente para o Motor Offline.</span>
           </div>
 
           <div style="margin-top:4px;padding:12px;background:rgba(14,116,144,0.22);border:2px solid #38bdf8;border-radius:10px;display:flex;flex-direction:column;gap:8px;box-shadow:0 0 14px rgba(56,189,248,0.18);">
             <span style="font-size:13px;font-weight:800;color:#7dd3fc;">☁️ Sincronização Automática (GitHub) — Token PAT</span>
             <label for="inputSyncGithubRepo" style="font-size:11.5px;color:#e2e8f0;font-weight:600;">Repositório GitHub (dono/repo):</label>
-            <input id="inputSyncGithubRepo" type="text" placeholder="utilizador/repositorio" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:6px;border:1px solid #38bdf8;background:#0f172a;color:#f8fafc;font-size:12.5px;">
+            <input id="inputSyncGithubRepo" type="text" placeholder="viegas5113-design/gps-nautico" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:6px;border:1px solid #38bdf8;background:#0f172a;color:#f8fafc;font-size:12.5px;">
             <label for="inputSyncGithubToken" style="font-size:11.5px;color:#e2e8f0;font-weight:600;">Cola aqui o teu Token Pessoal do GitHub (<code>ghp_...</code>):</label>
             <input id="inputSyncGithubToken" type="password" placeholder="ghp_... ou github_pat_..." autocomplete="off" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:6px;border:1px solid #38bdf8;background:#0f172a;color:#f8fafc;font-size:12.5px;">
             <button id="btnGuardarSyncGithub" type="button" style="width:100%;padding:9px 12px;border:none;border-radius:7px;background:#0284c7;color:#fff;font-size:12.5px;font-weight:800;cursor:pointer;">💾 Guardar e Sincronizar Agora</button>
@@ -379,7 +419,7 @@
             ⚠️ Ainda não tens um Token Pessoal do GitHub guardado neste dispositivo. Cola o teu token abaixo para sincronizar pontos automaticamente entre o telemóvel e o computador.
           </div>
           <label for="inputSyncModalRepo" style="font-size:12px;font-weight:700;color:#cbd5e1;">Repositório (dono/repo):</label>
-          <input id="inputSyncModalRepo" type="text" placeholder="utilizador/repositorio" style="width:100%;box-sizing:border-box;padding:9px 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:13px;">
+          <input id="inputSyncModalRepo" type="text" placeholder="viegas5113-design/gps-nautico" style="width:100%;box-sizing:border-box;padding:9px 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:13px;">
           <label for="inputSyncModalToken" style="font-size:12px;font-weight:700;color:#7dd3fc;">Token Pessoal do GitHub (<code>ghp_...</code>):</label>
           <input id="inputSyncModalToken" type="password" placeholder="Cola aqui o token ghp_..." autocomplete="off" style="width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:2px solid #38bdf8;background:#0f172a;color:#f8fafc;font-size:13px;">
           <button id="btnGuardarSyncModal" type="button" style="width:100%;padding:11px;border:none;border-radius:8px;background:#0284c7;color:#fff;font-size:13.5px;font-weight:800;cursor:pointer;">💾 Guardar e Sincronizar Agora</button>
@@ -395,7 +435,6 @@
       </div>
       <div style="padding:8px 12px;background:#0f172a;border-bottom:1px solid #334155;display:flex;flex-direction:column;gap:6px;flex-shrink:0;">
         <div id="pastaEventosFicheiroAtivo" style="font-size:11.5px;color:#93c5fd;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📄 Ficheiro: pesqueiros.gpx</div>
-        <button type="button" id="btnImportarPastaEventos" onclick="window.abrirModalImportar && window.abrirModalImportar()" style="padding:7px 8px;border:1px solid #38bdf8;border-radius:8px;background:#0369a1;color:#f0f9ff;font-size:12px;font-weight:700;cursor:pointer;">📂 Importar GPX / KML / GeoJSON</button>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
           <button type="button" id="btnGuardarGpxAtualizado" onclick="guardarGpxAtualizado()" style="padding:7px 8px;border:1px solid #34d399;border-radius:8px;background:#065f46;color:#ecfdf5;font-size:12px;font-weight:700;cursor:pointer;">💾 Guardar GPX</button>
           <button type="button" onclick="exportarELimparGpxEventos()" style="padding:7px 8px;border:1px solid #f59e0b;border-radius:8px;background:#78350f;color:#fef3c7;font-size:12px;font-weight:700;cursor:pointer;">📤 Exportar e Limpar</button>
@@ -408,6 +447,11 @@
           <span id="syncDotPontos" style="width:8px;height:8px;border-radius:50%;background:#94a3b8;display:inline-block;"></span>
           <span id="syncLblPontos">Sincronizar</span>
         </button>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;">
+          <button type="button" id="btnEnviarDiarioEventos" onclick="window.DiarioPesca && window.DiarioPesca.enviarDiarioManual()" style="padding:6px 4px;border:1px solid #38bdf8;border-radius:8px;background:#0c4a6e;color:#e0f2fe;font-size:11px;font-weight:700;cursor:pointer;">📤 Enviar Diário</button>
+          <button type="button" id="btnReceberDiarioEventos" onclick="window.DiarioPesca && window.DiarioPesca.receberDiarioManual()" style="padding:6px 4px;border:1px solid #818cf8;border-radius:8px;background:#1e1b4b;color:#e0e7ff;font-size:11px;font-weight:700;cursor:pointer;">📥 Receber Diário</button>
+          <button type="button" id="btnSincronizarDiarioEventos" onclick="window.DiarioPesca && window.DiarioPesca.sincronizarDiarioManual()" style="padding:6px 4px;border:1px solid #2dd4bf;border-radius:8px;background:#134e4a;color:#ccfbf1;font-size:11px;font-weight:700;cursor:pointer;">🔄 Sincronizar Diário</button>
+        </div>
       </div>
       <div style="padding:10px 12px;display:flex;flex-direction:column;gap:8px;border-bottom:1px solid #334155;overflow-y:auto;flex-shrink:0;max-height:55vh;">
         <div style="font-size:11.5px;font-weight:700;color:#38bdf8;text-transform:uppercase;">Tipo de Marca (Pesca):</div>
@@ -643,6 +687,49 @@
 
           <button type="button" id="btnEnviarMarcasWifi" class="opcoes-ponto-btn-guardar" onclick="window.enviarMarcasWifi && window.enviarMarcasWifi()">⬆️ Enviar Marcas para o PC</button>
           <button type="button" id="btnReceberMarcasWifi" class="opcoes-ponto-btn-nav" style="padding:9px 12px;font-size:13px;" onclick="window.receberMarcasWifi && window.receberMarcasWifi()">⬇️ Receber Marcas do PC</button>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:2px;">
+            <button type="button" id="btnEnviarDiarioWifi" class="opcoes-ponto-btn-guardar" style="padding:8px 6px;font-size:12px;" onclick="window.DiarioPesca && window.DiarioPesca.enviarDiarioManual()">📤 Enviar Diário</button>
+            <button type="button" id="btnReceberDiarioWifi" class="opcoes-ponto-btn-nav" style="padding:8px 6px;font-size:12px;" onclick="window.DiarioPesca && window.DiarioPesca.receberDiarioManual()">📥 Receber Diário</button>
+          </div>
+          <button type="button" id="btnSincronizarDiarioWifi" class="opcoes-ponto-btn-nav" style="padding:9px 12px;font-size:13px;background:#0f766e;" onclick="window.DiarioPesca && window.DiarioPesca.sincronizarDiarioManual()">🔄 Sincronizar Diário</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAINEL LIGAR TELEMÓVEL AO COMPUTADOR (QR CODE + TUNNEL HTTPS + WI-FI LOCAL) -->
+    <div id="ligarTelemovelModal" class="opcoes-ponto-overlay" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="ligarTelemovelTitulo" onclick="if(event.target===this && window.fecharPainelLigarTelemovel) window.fecharPainelLigarTelemovel()">
+      <div class="opcoes-ponto-card" style="max-width:420px;">
+        <div class="opcoes-ponto-header">
+          <div id="ligarTelemovelTitulo" class="opcoes-ponto-titulo">📱 Ligar Telemóvel &amp; Computador</div>
+          <button type="button" class="opcoes-ponto-fechar" onclick="window.fecharPainelLigarTelemovel && window.fecharPainelLigarTelemovel()" title="Fechar">✖</button>
+        </div>
+        <div class="opcoes-ponto-body" style="align-items:center;text-align:center;">
+          <div style="font-size:12px;color:#cbd5e1;line-height:1.4;">
+            Aponta a câmara do telemóvel para o Código QR abaixo para abrir o GPS LMGV no telemóvel:
+          </div>
+          <div style="display:flex;gap:6px;width:100%;">
+            <button type="button" id="btnQrModoTunnel" onclick="window.selecionarModoQrTelemovel && window.selecionarModoQrTelemovel('tunnel')" style="flex:1;padding:7px 8px;border:1px solid #2dd4bf;border-radius:8px;background:#0f766e;color:#fff;font-size:11.5px;font-weight:700;cursor:pointer;">🔒 QR Tunnel HTTPS</button>
+            <button type="button" id="btnQrModoLocal" onclick="window.selecionarModoQrTelemovel && window.selecionarModoQrTelemovel('local')" style="flex:1;padding:7px 8px;border:1px solid #475569;border-radius:8px;background:#1e293b;color:#cbd5e1;font-size:11.5px;font-weight:700;cursor:pointer;">📶 QR Wi-Fi Local</button>
+          </div>
+          <div style="background:#fff;padding:10px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;border:2px solid #2dd4bf;">
+            <img id="imgQrCodeTelemovel" src="static/qrcode_publico.png" alt="QR Code GPS LMGV" style="width:190px;height:190px;object-fit:contain;display:block;">
+          </div>
+          <div style="width:100%;text-align:left;display:flex;flex-direction:column;gap:6px;">
+            <label class="opcoes-ponto-label" for="inputLinkTunnelTelemovel" style="margin:0;">🔒 Link HTTPS (Tunnel / Telemóvel):</label>
+            <div style="display:flex;gap:6px;">
+              <input type="text" id="inputLinkTunnelTelemovel" class="opcoes-ponto-input" readonly value="A obter endereço..." style="flex:1;font-size:12px;">
+              <button type="button" onclick="window.copiarLinkTelemovel && window.copiarLinkTelemovel('tunnel')" style="padding:7px 10px;border:none;border-radius:8px;background:#0284c7;color:#fff;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">📋 Copiar</button>
+            </div>
+            <label class="opcoes-ponto-label" for="inputLinkWifiLocal" style="margin:4px 0 0 0;">📶 Endereço Wi-Fi Local (PC em Casa):</label>
+            <div style="display:flex;gap:6px;">
+              <input type="text" id="inputLinkWifiLocal" class="opcoes-ponto-input" readonly value="http://192.168.1.195:8100/" style="flex:1;font-size:12px;">
+              <button type="button" onclick="window.copiarLinkTelemovel && window.copiarLinkTelemovel('local')" style="padding:7px 10px;border:1px solid #475569;border-radius:8px;background:#1e293b;color:#fff;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">📋 Copiar</button>
+            </div>
+          </div>
+          <div id="ligarTelemovelStatus" style="width:100%;padding:8px 10px;border-radius:8px;background:#020617;border:1px solid #1e293b;font-size:11.5px;color:#94a3b8;line-height:1.4;text-align:left;">
+            Com o telemóvel ligado, podes sincronizar marcas por Wi-Fi/Tunnel ou via GitHub.
+          </div>
+          <button type="button" class="opcoes-ponto-btn-nav" style="width:100%;padding:9px 12px;font-size:13px;" onclick="window.fecharPainelLigarTelemovel && window.fecharPainelLigarTelemovel(); window.abrirPainelSyncWifi && window.abrirPainelSyncWifi()">🔄 Abrir Sincronização Wi-Fi (PC ↔ Telemóvel)</button>
         </div>
       </div>
     </div>
@@ -872,7 +959,7 @@
           <div style="font-size:11.5px;font-weight:700;color:#38bdf8;text-transform:uppercase;margin-top:4px;">🌊 Camadas Marítimas:</div>
           <div style="display:flex;flex-direction:column;gap:8px;padding:9px;background:#0f172a;border:1px solid #334155;border-radius:8px;font-size:12.5px;">
             <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
-              <input type="checkbox" id="chkLmgvOpenSeaMap" onchange="window.LmgvCore.alternarCamadaOverlay('nautica', this.checked)">
+              <input type="checkbox" id="chkLmgvOpenSeaMap" checked onchange="window.LmgvCore.alternarCamadaOverlay('nautica', this.checked)">
               <span>⚓ Camada Náutica (OpenSeaMap: faróis, boias, barras)</span>
             </label>
             <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
@@ -880,11 +967,11 @@
               <span>📏 Isóbatas Portugal 100% Offline (5m–200m)</span>
             </label>
             <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
-              <input type="checkbox" id="chkLmgvBatimetria" onchange="window.LmgvCore.alternarCamadaOverlay('batimetria', this.checked)">
+              <input type="checkbox" id="chkLmgvBatimetria" checked onchange="window.LmgvCore.alternarCamadaOverlay('batimetria', this.checked)">
               <span>🌊 Relevo Batimétrico EMODnet (até 12+ Milhas)</span>
             </label>
             <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
-              <input type="checkbox" id="chkLmgvIsobatas" onchange="window.LmgvCore.alternarCamadaOverlay('isobatas', this.checked)">
+              <input type="checkbox" id="chkLmgvIsobatas" checked onchange="window.LmgvCore.alternarCamadaOverlay('isobatas', this.checked)">
               <span>📐 Linhas de Profundidade (Isóbatas WMS)</span>
             </label>
             <div style="display:flex;align-items:center;gap:8px;padding-left:24px;">
@@ -1018,54 +1105,76 @@
         </div>
       </div>
     </div>
-
-    <!-- MODAL APOIAR / DONATIVO MB WAY -->
-    <div id="modalApoiarMbWay" class="opcoes-ponto-overlay" style="display:none;z-index:9998;" role="dialog" aria-modal="true" aria-labelledby="tituloApoiarMbWay">
-      <div class="opcoes-ponto-card modal-mbway-card">
-        <div class="opcoes-ponto-header">
-          <div id="tituloApoiarMbWay" class="opcoes-ponto-titulo">Apoiar o GPS LMGV ❤️</div>
-          <button type="button" id="btnFecharModalMbWayTopo" class="opcoes-ponto-fechar" title="Fechar">✖</button>
-        </div>
-        <div class="opcoes-ponto-body" style="gap:12px;">
-          <p class="mbway-texto">
-            Este GPS náutico é desenvolvido de forma independente. Se te ajuda nas tuas saídas ao mar, podes apoiar o projeto com qualquer valor via MB WAY.
-          </p>
-
-          <div class="mbway-numero-box">
-            <span class="mbway-numero-label">NÚMERO MB WAY</span>
-            <div id="mbwayNumeroDestaque" class="mbway-numero-valor">916 638 980</div>
-          </div>
-
-          <button type="button" id="btnCopiarMbWay" class="btn-copiar-mbway">
-            📋 Copiar Número MB WAY
-          </button>
-
-          <div id="mbwayCopiaConfirmacao" class="mbway-copia-confirmacao" style="display:none;" role="status" aria-live="polite">
-            ✅ Número copiado! Abre a app MB WAY para concluir.
-          </div>
-
-          <button type="button" id="btnFecharModalMbWay" class="btn-fechar-mbway">
-            Fechar
-          </button>
-        </div>
-      </div>
-    </div>
   </div>
 
   <!-- SCRIPTS LOCAIS -->
   <script src="static/vendor/leaflet.js"></script>
   <script src="static/vendor/leaflet.markercluster.js"></script>
   <script src="static/vendor/togeojson.umd.js"></script>
-  <script src="static/lmgv_core.js?v=18"></script>
-  <script src="static/gps.js?v=18"></script>
+  <script src="static/lmgv_core.js?v=45"></script>
+  <script src="static/gps.js?v=45"></script>
   <script src="static/gps_nmea_usb.js"></script>
-  <script src="static/pasta_eventos.js?v=18"></script>
+  <script src="static/pasta_eventos.js?v=45"></script>
   <script src="static/aorus.js"></script>
   <script src="static/meteorologia.js"></script>
-  <script src="static/diario_pesca.js"></script>
+  <script src="static/diario_pesca.js?v=45"></script>
   <script src="static/guia_montagens.js"></script>
   <script src="static/agente_pesca_ui.js"></script>
-  <script src="static/backup_nautico.js"></script>
-  <script src="static/sync_github.js"></script>
+  <script src="static/backup_nautico.js?v=45"></script>
+  <script src="static/sync_github.js?v=45"></script>
+  <script>
+    (function () {
+      function fecharTodasCategoriasMenu() {
+        var cats = document.querySelectorAll('#menuLateral .menu-cat');
+        for (var i = 0; i < cats.length; i++) {
+          cats[i].classList.remove('aberta');
+          var toggle = cats[i].querySelector('.menu-cat-toggle');
+          var seta = cats[i].querySelector('.menu-cat-seta');
+          if (toggle) toggle.setAttribute('aria-expanded', 'false');
+          if (seta) seta.textContent = '▸';
+        }
+      }
+
+      window.alternarCategoriaMenu = function (btnToggle) {
+        if (!btnToggle) return;
+        var cat = btnToggle.closest('.menu-cat');
+        if (!cat) return;
+        var estavaAberta = cat.classList.contains('aberta');
+        fecharTodasCategoriasMenu();
+        if (!estavaAberta) {
+          cat.classList.add('aberta');
+          btnToggle.setAttribute('aria-expanded', 'true');
+          var seta = btnToggle.querySelector('.menu-cat-seta');
+          if (seta) seta.textContent = '▾';
+        }
+      };
+
+      function setMenuAberto(aberto) {
+        var overlay = document.getElementById('menuLateralOverlay');
+        var btn = document.getElementById('btnMenuPrincipal');
+        if (!overlay) return;
+        if (aberto) {
+          fecharTodasCategoriasMenu();
+        }
+        overlay.classList.toggle('aberto', !!aberto);
+        overlay.setAttribute('aria-hidden', aberto ? 'false' : 'true');
+        if (btn) btn.setAttribute('aria-expanded', aberto ? 'true' : 'false');
+      }
+      window.abrirMenuPrincipal = function () { setMenuAberto(true); };
+      window.fecharMenuPrincipal = function () { setMenuAberto(false); };
+      window.alternarMenuPrincipal = function () {
+        var overlay = document.getElementById('menuLateralOverlay');
+        setMenuAberto(!(overlay && overlay.classList.contains('aberto')));
+      };
+      document.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape') {
+          var overlay = document.getElementById('menuLateralOverlay');
+          if (overlay && overlay.classList.contains('aberto')) {
+            setMenuAberto(false);
+          }
+        }
+      });
+    })();
+  </script>
 </body>
 </html>

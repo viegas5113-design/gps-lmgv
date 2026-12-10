@@ -10,13 +10,29 @@
   let timerSilencioso = null;
   let envioEmCurso = false;
 
+  function obterOrigemServidorLocal() {
+    const orig = String(window.location.origin || '').replace(/\/+$/, '');
+    if (
+      /^https?:\/\/(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.|127\.0\.0\.1|localhost)/i.test(orig) ||
+      /^https:\/\/[-a-z0-9.]+\.trycloudflare\.com$/i.test(orig)
+    ) {
+      return orig;
+    }
+    return '';
+  }
+
   function obterBaseUrl() {
     try {
       const val = localStorage.getItem(CHAVE_URL_VIGILANTE);
       const limpa = (val && val.trim() ? val.trim() : URL_PADRAO).replace(/\/+$/, '');
-      return limpa.endsWith('/api/chat') ? limpa.slice(0, -9) : limpa;
+      const base = limpa.endsWith('/api/chat') ? limpa.slice(0, -9) : limpa;
+      if (window.location.protocol === 'https:' && /^http:\/\//i.test(base)) {
+        const orig = obterOrigemServidorLocal();
+        if (orig) return orig;
+      }
+      return base || obterOrigemServidorLocal();
     } catch (_) {
-      return URL_PADRAO;
+      return obterOrigemServidorLocal() || URL_PADRAO;
     }
   }
 
@@ -41,40 +57,25 @@
     }
   }
 
-  async function recolherPayload() {
+  function recolherPayload() {
     let ficheiroAtivo = 'pesqueiros.gpx';
-    let pastaEventos = [];
-
-    if (window.LmgvCore && typeof window.LmgvCore.carregarMarcasPersistentes === 'function') {
-      try {
-        const res = await window.LmgvCore.carregarMarcasPersistentes();
-        if (res) {
-          if (res.ficheiroAtivo) ficheiroAtivo = res.ficheiroAtivo;
-          if (Array.isArray(res.marcas)) pastaEventos = res.marcas;
-        }
-      } catch (_) {}
-    }
-
-    if (pastaEventos.length === 0) {
-      try {
-        ficheiroAtivo = localStorage.getItem(CHAVE_FICHEIRO) || ficheiroAtivo;
-      } catch (_) {}
-      pastaEventos = lerListaStorage(CHAVE_EVENTOS);
-    }
+    try {
+      ficheiroAtivo = localStorage.getItem(CHAVE_FICHEIRO) || 'pesqueiros.gpx';
+    } catch (_) {}
 
     return {
       versao: 1,
       origem: 'gps-nautico',
       guardado_em: new Date().toISOString(),
       ficheiro_ativo: ficheiroAtivo,
-      pasta_eventos: pastaEventos,
+      pasta_eventos: lerListaStorage(CHAVE_EVENTOS),
       diario_pesca: lerListaStorage(CHAVE_DIARIO),
     };
   }
 
   async function enviarBackupPc({ silencioso = false } = {}) {
     if (envioEmCurso) return false;
-    const payload = await recolherPayload();
+    const payload = recolherPayload();
 
     if (silencioso && payload.pasta_eventos.length === 0 && payload.diario_pesca.length === 0) {
       return false;
@@ -166,21 +167,14 @@
         return false;
       }
 
-      if (window.LmgvCore && typeof window.LmgvCore.guardarMarcasPersistentes === 'function') {
-        await window.LmgvCore.guardarMarcasPersistentes(eventos, dados.ficheiro_ativo || 'pesqueiros.gpx');
-      } else {
-        localStorage.setItem(CHAVE_EVENTOS, JSON.stringify(eventos));
-        if (dados.ficheiro_ativo) {
-          localStorage.setItem(CHAVE_FICHEIRO, String(dados.ficheiro_ativo));
-        }
+      localStorage.setItem(CHAVE_EVENTOS, JSON.stringify(eventos));
+      if (dados.ficheiro_ativo) {
+        localStorage.setItem(CHAVE_FICHEIRO, String(dados.ficheiro_ativo));
       }
       localStorage.setItem(CHAVE_DIARIO, JSON.stringify(diario));
 
       if (typeof window.recarregarPastaEventosLocal === 'function') {
-        await window.recarregarPastaEventosLocal();
-      }
-      if (typeof window.sincronizarMarcasPersistentesNoGps === 'function') {
-        window.sincronizarMarcasPersistentesNoGps(eventos, true);
+        window.recarregarPastaEventosLocal();
       }
       if (window.DiarioPesca && typeof window.DiarioPesca.recarregarLocal === 'function') {
         window.DiarioPesca.recarregarLocal();
