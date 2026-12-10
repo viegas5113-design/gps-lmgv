@@ -3450,6 +3450,26 @@ html, body {
     top: calc(var(--safe-top) + 114px);
   }
 
+  .pasta-eventos-painel,
+  .agente-pesca-painel,
+  .diario-pesca-painel,
+  .meteo-pesca-painel {
+    top: calc(var(--safe-top) + 122px) !important;
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-width: none;
+    max-height: calc(100vh - var(--safe-top) - var(--safe-bottom) - 140px) !important;
+  }
+
+  .aorus-panel {
+    padding-top: calc(var(--safe-top) + 124px);
+  }
+
+  .leaflet-bottom.leaflet-right {
+    bottom: calc(var(--safe-bottom) + 120px) !important;
+  }
+
   .quick-actions-fab {
     right: 10px;
     bottom: calc(var(--safe-bottom) + 14px);

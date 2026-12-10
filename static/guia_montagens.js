@@ -535,14 +535,14 @@
         color: #f8fafc;
         font-family: system-ui, sans-serif;
       }
-      @media (max-width: 480px) {
+      @media (max-width: 820px) {
         .montagens-painel {
-          top: calc(var(--safe-top, 0px) + 84px);
+          top: calc(var(--safe-top, 0px) + 122px);
           left: 8px;
           right: 8px;
           width: auto;
           max-width: none;
-          max-height: calc(100vh - var(--safe-top, 0px) - var(--safe-bottom, 0px) - 150px);
+          max-height: calc(100vh - var(--safe-top, 0px) - var(--safe-bottom, 0px) - 140px);
         }
       }
       .montagens-header {
